@@ -21,20 +21,32 @@ test_running() {
 
 # Move accd to root cgroup
 move_accd() {
-    pgrep -f '[a]ccd' | while read -r PID; do
-        [ -n "$PID" ] || continue
-        echo "$PID" > /sys/fs/cgroup/cgroup.procs 2>/dev/null || echo "$PID" > /dev/freezer/tasks 2>/dev/null || echo "$PID" > /sys/fs/cgroup/freezer/tasks 2>/dev/null || true
-        echo "$PID" > /dev/cpuset/tasks 2>/dev/null || echo "$PID" > /dev/sys/fs/cgroup/cpuset/tasks 2>/dev/null || true
-        echo "$PID" > /dev/stune/tasks 2>/dev/null || echo "$PID" > /sys/fs/cgroup/schedtune/tasks 2>/dev/null || true
-        echo -1000 > /proc/"$PID"/oom_score_adj 2>/dev/null || true
-    done
+    local PID
+    PID=$(pgrep -xo accd.sh)
+    [ -n "$PID" ] || return 1
+
+    # 1. Root unified cgroup & freezer fallbacks
+    echo "$PID" > /sys/fs/cgroup/cgroup.procs 2>/dev/null ||
+        echo "$PID" > /dev/freezer/tasks 2>/dev/null ||
+        echo "$PID" > /dev/sys/fs/cgroup/freezer/tasks 2>/dev/null || true
+
+    # 2. Cpuset fallbacks
+    echo "$PID" > /dev/cpuset/tasks 2>/dev/null ||
+        echo "$PID" > /dev/sys/fs/cgroup/cpuset/tasks 2>/dev/null || true
+
+    # 3. Schedtune / stune fallbacks
+    echo "$PID" > /dev/stune/tasks 2>/dev/null ||
+        echo "$PID" > /dev/sys/fs/cgroup/schedtune/tasks 2>/dev/null || true
+
+    # 4. Maximize scheduling priority (OOM adjustment)
+    echo -1000 > "/proc/$PID/oom_score_adj" 2>/dev/null || true
 }
 
 # Initialize ACC environment if needed
 test -f /dev/acca || /data/adb/vr25/acc/service.sh
 
 # Toggle daemon
-if pgrep -f '[a]ccd' >/dev/null 2>&1; then
+if pgrep -xo accd.sh >/dev/null 2>&1; then
     echo "$TXT_RUNNING"
     echo "$TXT_STOPPING"
     /dev/acca -D stop
@@ -49,16 +61,15 @@ else
         echo "========================================"
         exit 0
     fi
-    rm -f $TEST_FILES   # stale leftovers from an interrupted test
+    rm -f "$TEST_FILES"   # stale leftovers from an interrupted test
 
     echo "$TXT_STARTING"
     setsid nohup /dev/acca -D start >/dev/null 2>&1 < /dev/null &
-    i=0
-    while [ $i -lt 6 ]; do
-        sleep 1
-        move_accd
-        i=$((i + 1))
-    done
+
+    # Brief delay to let the daemon process initialize, then migrate immediately
+    sleep 0.3
+    move_accd
+
     STATUS="✅"
     echo "$TXT_STARTED"
 fi

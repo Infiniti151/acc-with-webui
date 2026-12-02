@@ -61,6 +61,7 @@ export function getAvailableLocales() {
     const localeNames = {
         en: "English",
         ru: "Русский",
+        uk: "Українська",
         de: "Deutsch",
         fr: "Français",
         "zh-CN": "简体中文",

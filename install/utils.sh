@@ -1,4 +1,3 @@
-
 #!/system/bin/sh
 #
 # SPDX-FileCopyrightText: 2026 Infiniti151
@@ -127,10 +126,15 @@ update_module_description() {
     capacities=$(/dev/acc -sp capacity 2>/dev/null |
         grep -E '^(resume|pause|shutdown)_capacity=')
 
+    # Get charging temps
+    temps=$(/dev/acc -sp temp 2>/dev/null |
+        grep -E '^(resume|max|shutdown)_temp=')
+
     eval "$capacities"
+    eval "$temps"
 
     # Build the new description
-    new_desc="[accd ${status}] | 🟢 ${resume_capacity}% | 🟡 ${pause_capacity}% | 🔴 ${shutdown_capacity}% | ${MODULE_DESC}"
+    new_desc="[accd ${status}] | 🟢 ${resume_capacity}% • ${resume_temp}°C | 🟡 ${pause_capacity}% • ${max_temp}°C | 🔴 ${shutdown_capacity}% • ${shutdown_temp}°C | ${MODULE_DESC}"
 
     # Update only if the description has changed
     if [ -f "$prop_file" ]; then

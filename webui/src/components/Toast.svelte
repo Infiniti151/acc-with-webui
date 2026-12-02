@@ -19,21 +19,25 @@ SPDX-License-Identifier: GPL-3.0-or-later
       : 16}px); transition: bottom 0.3s cubic-bezier(0.4, 0, 0.2, 1);"
     transition:fly={{ y: 100, duration: 300, easing: cubicOut }}
   >
-    <div class="toast-content">
-      {#if toast.icon}
-        {@const CustomIcon = toast.icon}
-        <CustomIcon class="mi-icon toast-icon custom-icon" />
-      {:else if toast.type === "success"}
-        <IMaterialSymbolsCheckCircle class="mi-icon toast-icon success-icon" />
-      {:else if toast.type === "warning" || toast.type === "confirm"}
-        <IMaterialSymbolsWarning class="mi-icon toast-icon warning-icon" />
-      {:else if toast.type === "error"}
-        <IMaterialSymbolsError class="mi-icon toast-icon error-icon" />
-      {:else}
-        <IMaterialSymbolsInfo class="mi-icon toast-icon info-icon" />
-      {/if}
+    <div class:confirm-content={toast.type === "confirm"} class="toast-content">
+      <div class="toast-message-row">
+        {#if toast.icon}
+          {@const CustomIcon = toast.icon}
+          <CustomIcon class="mi-icon toast-icon custom-icon" />
+        {:else if toast.type === "success"}
+          <IMaterialSymbolsCheckCircle
+            class="mi-icon toast-icon success-icon"
+          />
+        {:else if toast.type === "warning" || toast.type === "confirm"}
+          <IMaterialSymbolsWarning class="mi-icon toast-icon warning-icon" />
+        {:else if toast.type === "error"}
+          <IMaterialSymbolsError class="mi-icon toast-icon error-icon" />
+        {:else}
+          <IMaterialSymbolsInfo class="mi-icon toast-icon info-icon" />
+        {/if}
 
-      <span class="toast-message">{toast.message}</span>
+        <span class="toast-message">{toast.message}</span>
+      </div>
 
       {#if toast.type === "confirm"}
         <div class="toast-actions">

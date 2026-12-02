@@ -83,11 +83,9 @@ jobs:
           LANGS=$(printf '%s' "$DOWNLOAD_LANGUAGE" | tr -d '[:space:]')
 
           if [ -n "$LANGS" ]; then
-            if ! printf '%s' "$LANGS" |
-              grep -Eq '^[A-Za-z]{2,3}(-[A-Za-z0-9]+)?(,[A-Za-z]{2,3}(-[A-Za-z0-9]+)?)*$'
-            then
-              echo "::error title=Invalid input::download_language must be Crowdin language IDs separated by commas, e.g. zh-CN,de"
-              exit 1
+            if ! printf '%s' "$LANGS" | grep -Eq '^[^,[:space:]]+(,[^,[:space:]]+)*$'; then
+                echo "::error title=Invalid input::download_language must be a comma-separated list of Crowdin language IDs"
+                exit 1
             fi
 
             IFS=',' read -ra CODES <<< "$LANGS"

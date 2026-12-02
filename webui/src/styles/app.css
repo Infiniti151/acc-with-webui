@@ -125,8 +125,57 @@ button:focus,
     flex-wrap: wrap;
 }
 
+.header-row.header-split {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.header-split .header-main {
+    flex: 1 1 0;
+    min-width: min-content;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.header-split .title-group {
+    min-height: 32px;
+    margin-right: auto;
+}
+
+.header-split .config-controls,
+.header-split .logs-controls {
+    transform: translateX(var(--toolbar-shift, 0px));
+}
+
+.header-split .header-end {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    margin-left: auto;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+}
+
 .setting-row {
     padding: 12px 0;
+    gap: 12px;
+}
+
+.setting-row>.label-group {
+    min-width: 0;
+}
+
+.setting-row>.m3-switch {
+    flex: none;
+}
+
+.label-group .info-btn {
+    flex: none;
 }
 
 .setting-row:last-child {
@@ -474,7 +523,7 @@ button:focus,
     border: none !important;
     background: transparent !important;
     color: transparent !important;
-    caret-color: var(----md-sys-color-tertiary);
+    caret-color: var(--md-sys-color-tertiary);
     resize: none;
     outline: none;
     box-shadow: none !important;
@@ -592,15 +641,89 @@ button:focus,
     color: var(--md-sys-color-on-background);
 }
 
+@property --pulse {
+    syntax: '<number>';
+    inherits: false;
+    initial-value: 0;
+}
+
+@property --st-scale {
+    syntax: '<number>';
+    inherits: false;
+    initial-value: 0;
+}
+
+@property --st-op-a {
+    syntax: '<number>';
+    inherits: false;
+    initial-value: 1;
+}
+
+@property --st-op-b {
+    syntax: '<number>';
+    inherits: false;
+    initial-value: 1;
+}
+
+@property --st-blur {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --st-spread {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+.status-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.status-group .version-tag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
 #bat-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    overflow: hidden;
+    white-space: nowrap;
     font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
     padding: 4px 10px;
     border-radius: 100px;
+
+    transform: scale(calc(1 + var(--st-scale) * var(--pulse)));
+    opacity: calc(var(--st-op-a) + (var(--st-op-b) - var(--st-op-a)) * var(--pulse));
+    box-shadow: 0 0 calc(var(--st-blur) * var(--pulse)) calc(var(--st-spread) * var(--pulse)) color-mix(in srgb, currentColor 40%, transparent);
+
+    animation: status-pulse 3s ease-in-out infinite;
     transition:
-        background-color 0.15s ease,
-        color 0.15s ease;
+        color 0.4s ease,
+        background-color 0.4s ease,
+        --st-scale 0.4s ease,
+        --st-op-a 0.4s ease,
+        --st-op-b 0.4s ease,
+        --st-blur 0.4s ease,
+        --st-spread 0.4s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #bat-status {
+        animation: none;
+    }
 }
 
 .arrow-toggle-btn {
@@ -1077,19 +1200,35 @@ input[type="range"]:active::-moz-range-thumb {
 .transitioning {
     color: #f59e0b;
     background-color: rgba(245, 158, 11, 0.1);
-    animation: status-pulse-transitioning 1.5s infinite ease-in-out both;
+    --st-scale: 0;
+    --st-op-a: 0.7;
+    --st-op-b: 1;
+    --st-blur: 8px;
+    --st-spread: 2px;
 }
 
 .running {
     color: #00ff66;
     background-color: rgba(0, 255, 102, 0.1);
-    animation: status-pulse-running 3s infinite ease-in-out;
+    --st-scale: 0.02;
+    --st-op-a: 1;
+    --st-op-b: 1;
+    --st-blur: 10px;
+    --st-spread: 3px;
 }
 
 .stopped {
     color: var(--danger, #ef4444);
     background-color: rgba(255, 180, 171, 0.1);
-    animation: status-pulse-stopped 5s infinite ease-in-out;
+    --st-scale: 0;
+    --st-op-a: 0.8;
+    --st-op-b: 0.5;
+    --st-blur: 0px;
+    --st-spread: 0px;
+}
+
+.status-label {
+    display: block;
 }
 
 /* =========================================
@@ -1108,7 +1247,7 @@ input[type="range"]:active::-moz-range-thumb {
 
 .m3-modal {
     width: 100%;
-    max-width: 520px;
+    max-width: 600px;
     height: 80svh;
     max-height: 800px;
     display: flex;
@@ -1520,10 +1659,12 @@ s .btn-clear-all:active {
     margin-bottom: 2px;
 }
 
-.app-item:hover {
-    background: color-mix(in srgb,
-            var(--md-sys-color-surface-variant) 40%,
-            transparent);
+.app-item:not(.selected),
+.app-item:not(.selected):hover,
+.app-item:not(.selected):active,
+.app-item:not(.selected):focus-within {
+    background-color: transparent !important;
+    background-image: none !important;
 }
 
 .app-item.selected {
@@ -1709,9 +1850,15 @@ s .btn-clear-all:active {
     display: flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
+}
+
+.idle-apps-value .mi-icon {
+    flex: none;
 }
 
 .idle-apps-count {
+    text-align: right;
     font-size: 13px;
     font-weight: 600;
     color: var(--md-sys-color-on-surface-variant);
@@ -1719,7 +1866,7 @@ s .btn-clear-all:active {
 
 
 /* =========================================
-     Dropdown Modal
+     Dropdown & Browser Modals
      ========================================= */
 
 .select-trigger-btn {
@@ -1743,6 +1890,38 @@ s .btn-clear-all:active {
 .dropdown-modal {
     max-height: 60svh;
     height: auto;
+}
+
+.browser-modal {
+    max-height: 80svh;
+}
+
+.browser-path {
+    margin: 0 20px 12px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--md-sys-color-surface-variant) 45%, transparent);
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline) 20%, transparent);
+    font-size: 12px;
+    color: var(--md-sys-color-on-surface-variant);
+    word-break: break-all;
+}
+
+.browser-item-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.browser-item-main .mi-icon {
+    flex-shrink: 0;
+    color: var(--md-sys-color-primary);
+}
+
+.browser-item-main span {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .dropdown-list-wrapper {
@@ -1804,7 +1983,8 @@ s .btn-clear-all:active {
 .dropdown-label {
     font-size: 14px;
     font-weight: 500;
-    word-break: break-all;
+    overflow-wrap: anywhere;
+    min-width: 0;
     flex: 1;
     padding-right: 12px;
 }
@@ -1820,6 +2000,97 @@ s .btn-clear-all:active {
 
 .dropdown-check .mi-icon {
     font-size: 18px;
+}
+
+/* =========================================
+     Process Info Modal
+     ========================================= */
+.process-info-modal {
+    height: auto;
+    max-height: 80svh;
+}
+
+.proc-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 20px 20px;
+}
+
+.process-info-modal.resizing .proc-scroll {
+    overflow: hidden;
+}
+
+.proc-section+.proc-section {
+    margin-top: 16px;
+}
+
+.proc-section-title {
+    margin: 0 0 6px 4px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--md-sys-color-primary);
+}
+
+.proc-card {
+    border-radius: 16px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--md-sys-color-surface-variant) 35%, transparent);
+    border: 1px solid color-mix(in srgb, var(--md-sys-color-outline) 20%, transparent);
+}
+
+.proc-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 14px;
+}
+
+.proc-row+.proc-row {
+    border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline) 15%, transparent);
+}
+
+.proc-key {
+    flex-shrink: 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface-variant);
+}
+
+.proc-val {
+    min-width: 0;
+    text-align: right;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--md-sys-color-on-background);
+    font-family: "JetBrains Mono", "SF Mono", "Roboto Mono", monospace;
+    word-break: break-all;
+    white-space: pre-wrap;
+    /* the modal disables selection; values here should be copyable */
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.pid-tag {
+    appearance: none;
+    margin: 0;
+    line-height: normal;
+    cursor: default;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.2s ease;
+}
+
+.pid-tag.clickable {
+    cursor: pointer;
+}
+
+.pid-tag.clickable:active {
+    background-color: color-mix(in srgb,
+            var(--md-sys-color-surface-variant) 80%,
+            transparent);
 }
 
 /* =========================================
@@ -2008,6 +2279,14 @@ mark.search-highlight.current {
     opacity: 0.8;
 }
 
+.reset-section-btn {
+    padding: 4px;
+}
+
+.reset-section-btn .mi-icon {
+    font-size: 22px;
+}
+
 .toggle-description {
     padding: 0 0 12px 0;
     font-size: 13px;
@@ -2027,8 +2306,8 @@ mark.search-highlight.current {
 }
 
 .setting-row .label-text {
-    white-space: nowrap;
-    flex-shrink: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .setting-row .value-text {
@@ -2092,6 +2371,7 @@ mark.search-highlight.current {
 .logs-controls,
 .config-controls {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
 }
@@ -2145,6 +2425,8 @@ mark.search-highlight.current {
 
 .log-type-selector {
     display: flex;
+    min-width: 0;
+    max-width: 100%;
     background: color-mix(in srgb,
             var(--md-sys-color-surface-variant) 50%,
             transparent);
@@ -2154,6 +2436,10 @@ mark.search-highlight.current {
 }
 
 .log-tab-btn {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     background: transparent;
 
     color: var(--md-sys-color-on-surface-variant);
@@ -2186,7 +2472,7 @@ mark.search-highlight.current {
     border-right: 1px solid var(--md-sys-color-outline);
 }
 
-.config-controls .arrow-toggle-btn {
+.header-end .arrow-toggle-btn {
     margin: -8px -8px -8px 0;
 }
 
@@ -2297,6 +2583,29 @@ mark.search-highlight.current {
     border: 1px solid rgba(255, 152, 0, 0.5);
     color: var(--md-sys-color-on-background);
     pointer-events: auto;
+}
+
+/* --- Confirmation Toast Layout --- */
+.toast-confirm .toast-content {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+}
+
+.toast-message-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+}
+
+.toast-confirm .toast-message {
+    flex-grow: 1;
+}
+
+.toast-confirm .toast-actions {
+    justify-content: flex-end;
+    margin-left: 0;
 }
 
 /* --- Buttons --- */
@@ -2423,43 +2732,15 @@ mark.search-highlight.current {
     }
 }
 
-@keyframes status-pulse-transitioning {
+@keyframes status-pulse {
 
     0%,
     100% {
-        opacity: 0.7;
-        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.25);
+        --pulse: 0;
     }
 
     50% {
-        opacity: 1;
-        box-shadow: 0 0 8px 2px rgba(245, 158, 11, 0.4);
-    }
-}
-
-@keyframes status-pulse-running {
-
-    0%,
-    100% {
-        transform: scale(1);
-        box-shadow: 0 0 0 0 rgba(0, 255, 102, 0.2);
-    }
-
-    50% {
-        transform: scale(1.02);
-        box-shadow: 0 0 10px 3px rgba(0, 255, 102, 0.35);
-    }
-}
-
-@keyframes status-pulse-stopped {
-
-    0%,
-    100% {
-        opacity: 0.8;
-    }
-
-    50% {
-        opacity: 0.5;
+        --pulse: 1;
     }
 }
 

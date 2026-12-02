@@ -7,24 +7,37 @@ SPDX-License-Identifier: GPL-3.0-or-later
   import { onMount, tick, untrack } from "svelte";
   import { fly, slide, fade, scale } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
-  import { listPackages, getPackagesInfo } from "kernelsu";
   import { version, acc_version } from "../package.json";
   import { t, getLocale, setLocale, getAvailableLocales } from "./i18n.js";
   import { exec } from "./utils/exec.js";
+  import { yieldToUI, headerSplit } from "./utils/ui.js";
+  import {
+    EXPORT_FLAG,
+    CONFIG_PATH,
+    DEFAULT_CONFIG_PATH,
+    PROP_PATH,
+    TEST_LOG,
+    TEST_HB,
+    TEST_KILLED,
+    BROWSER_ROOT,
+    CONFIG_BACKUP_PATH,
+    CONFIG_IMPORT_TMP,
+    LOGS_PERSISTENT_GLOB,
+    LOGS_VOLATILE_GLOB,
+  } from "./utils/paths.js";
   import { toast } from "./stores/toast.svelte.js";
   import { banner } from "./stores/banner.svelte.js";
   import Toast from "./components/Toast.svelte";
   import BannerStack from "./components/BannerStack.svelte";
   import DropdownModal from "./components/DropdownModal.svelte";
+  import IdleAppsModal from "./components/IdleAppsModal.svelte";
+  import ProcessInfoModal from "./components/ProcessInfoModal.svelte";
+  import DirectoryBrowserModal from "./components/DirectoryBrowserModal.svelte";
+  import { DirectoryBrowser, shellQuote } from "./utils/browser.svelte.js";
 
   // =========================
   // Global
   // =========================
-  const EXPORT_FLAG = "/data/local/tmp/acc_export_done";
-  const CONFIG_PATH = "/data/adb/vr25/acc-data/config.txt";
-  const DEFAULT_CONFIG_PATH = "/data/adb/modules/acc/default-config.txt";
-  const PROP_PATH = "/data/adb/modules/acc/module.prop";
-
   const SCROLL_KEYS = [
     "acc_scroll_pos",
     "acc_log_scroll",
@@ -37,22 +50,31 @@ SPDX-License-Identifier: GPL-3.0-or-later
   const MAX_AGE_MS = 6_000; // 6 seconds
   const isRotationRecovery = checkIsRotation();
 
-  const TEST_LOG = "/data/local/tmp/acc_test_all.log";
-  const TEST_HB = "/data/local/tmp/acc_test_all.hb"; // heartbeat touched by the page
-  const TEST_KILLED = "/data/local/tmp/acc_test_all.killed"; // set when the watchdog stopped a test
   const TEST_HB_TIMEOUT = 20; // seconds without a heartbeat before the test is stopped
   const TEST_UNPLUG_POLLS = 2; // consecutive polls (~2 s) without a charger before stopping
 
-  // move every accd process out of the app's cgroups
+  // move accd process out of the app's cgroups
   const MOVE_ACCD_SH = `
     move_accd() {
-      pgrep -f '[a]ccd' | while read -r PID; do
-        [ -n "$PID" ] || continue
-        echo $PID > /sys/fs/cgroup/cgroup.procs 2>/dev/null || echo $PID > /dev/freezer/tasks 2>/dev/null || echo $PID > /sys/fs/cgroup/freezer/tasks 2>/dev/null || true
-        echo $PID > /dev/cpuset/tasks 2>/dev/null || echo $PID > /sys/fs/cgroup/cpuset/tasks 2>/dev/null || true
-        echo $PID > /dev/stune/tasks 2>/dev/null || echo $PID > /dev/schedtune/tasks 2>/dev/null || echo $PID > /sys/fs/cgroup/schedtune/tasks 2>/dev/null || true
-        echo -1000 > /proc/$PID/oom_score_adj 2>/dev/null || true
-      done
+      local PID
+      PID=$(pgrep -xo accd.sh)
+      [ -n "$PID" ] || return 1
+
+      # 1. Root unified cgroup & freezer fallbacks
+      echo "$PID" > /sys/fs/cgroup/cgroup.procs 2>/dev/null ||
+          echo "$PID" > /dev/freezer/tasks 2>/dev/null ||
+          echo "$PID" > /dev/sys/fs/cgroup/freezer/tasks 2>/dev/null || true
+
+      # 2. Cpuset fallbacks
+      echo "$PID" > /dev/cpuset/tasks 2>/dev/null ||
+          echo "$PID" > /dev/sys/fs/cgroup/cpuset/tasks 2>/dev/null || true
+
+      # 3. Schedtune / stune fallbacks
+      echo "$PID" > /dev/stune/tasks 2>/dev/null ||
+          echo "$PID" > /dev/sys/fs/cgroup/schedtune/tasks 2>/dev/null || true
+
+      # 4. Maximize scheduling priority (OOM adjustment)
+      echo -1000 > "/proc/$PID/oom_score_adj" 2>/dev/null || true
     }
   `;
 
@@ -79,6 +101,29 @@ SPDX-License-Identifier: GPL-3.0-or-later
     }
   `;
 
+  // Prints the PID of the live accd.sh, or 0 when it isn't running.
+  // If several are alive, report the lowest PID.
+  const DAEMON_STATUS_CMD = `
+    _dr=
+    for _dp in $(pgrep -x accd.sh 2>/dev/null); do
+      [ -r /proc/$_dp/status ] || continue
+      grep -q '^State:[[:space:]]*[ZX]' /proc/$_dp/status 2>/dev/null && continue
+      _dr=$_dp
+      break
+    done
+    if [ -n "$_dr" ]; then echo "$_dr"; else echo 0; fi
+  `;
+
+  // Live (non-zombie) accd.sh PIDs, one per line. Used to tell a restarted
+  // daemon (new PID) apart from the old one that is still shutting down.
+  const DAEMON_PIDS_CMD = `
+    for _dp in $(pgrep -x accd.sh 2>/dev/null); do
+      [ -r /proc/$_dp/status ] || continue
+      grep -q '^State:[[:space:]]*[ZX]' /proc/$_dp/status 2>/dev/null && continue
+      echo $_dp
+    done
+  `;
+
   const STATUS_CMD = `
     cat /sys/class/power_supply/battery/health 2>/dev/null || echo 0
     printf '\\x1E'
@@ -88,7 +133,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     printf '\\x1E'
     cat /sys/class/power_supply/battery/current_now 2>/dev/null || echo 0
     printf '\\x1E'
-    if pgrep -f '[a]ccd' >/dev/null 2>&1; then echo "is running"; else echo "is not running"; fi
+    ${DAEMON_STATUS_CMD}
     printf '\\x1E'
     p=0
     for d in /sys/class/power_supply/*; do
@@ -160,8 +205,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
   // Button Description State
   let activeDescriptions = $state(load("activeDescriptions", {}));
 
-  const yieldToUI = (ms = 30) => new Promise((r) => setTimeout(r, ms));
-
   function toggleDescription(key) {
     activeDescriptions[key] = !activeDescriptions[key];
   }
@@ -187,6 +230,39 @@ SPDX-License-Identifier: GPL-3.0-or-later
     };
   }
 
+  // Animates an element's width when its content changes.
+  function smoothWidth(node, _dep, { duration = 300 } = {}) {
+    let prev = node.getBoundingClientRect().width;
+    let anim = null;
+
+    return {
+      // runs after the DOM has already been updated with the new content
+      update() {
+        const reduce = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+        // if a previous animation is still running, continue from where it is
+        const from = anim ? node.getBoundingClientRect().width : prev;
+        anim?.cancel();
+        const to = node.getBoundingClientRect().width;
+        prev = to;
+        if (reduce || Math.abs(from - to) < 0.5) return;
+
+        const a = node.animate([{ width: `${from}px` }, { width: `${to}px` }], {
+          duration,
+          easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+        });
+        anim = a;
+        a.onfinish = a.oncancel = () => {
+          if (anim === a) anim = null;
+        };
+      },
+      destroy() {
+        anim?.cancel();
+      },
+    };
+  }
+
   function scrollToMatch(view, index) {
     const mark = view?.querySelectorAll("mark.search-highlight")[index];
     if (!mark) return;
@@ -200,7 +276,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
   }
 
   async function updateStatus() {
+    const epoch = statusEpoch;
     const res = await exec(STATUS_CMD);
+    // exec is async: a control action may have started or finished meanwhile
+    const staleDaemon = epoch !== statusEpoch || isTransitioning;
     if (res.errno !== 0) {
       console.error(
         `exec failed with errno ${res.errno}:`,
@@ -243,6 +322,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
     const rawConfigText = cfgRes || "";
     const capacityMatch = rawConfigText.match(/^capacity=\(([^)]+)\)/m);
+    const temperatureMatch = rawConfigText.match(/^temperature=\(([^)]+)\)/m);
     const resetBattStatsMatch = rawConfigText.match(
       /^resetBattStats=\(([^)]+)\)/m,
     );
@@ -265,7 +345,22 @@ SPDX-License-Identifier: GPL-3.0-or-later
       shutdownVal = parseInt(parts[0]);
     }
 
-    isRunning = statRes.toLowerCase().includes("is running");
+    // temperature=(cooldown_temp max_temp resume_temp shutdown_temp)
+    let maxTempVal = null;
+    let resumeTempVal = null;
+    let shutdownTempVal = null;
+    if (temperatureMatch?.[1]) {
+      const parts = temperatureMatch[1].trim().split(/\s+/);
+      maxTempVal = parseInt(parts[1]);
+      resumeTempVal = parseInt(parts[2]);
+      shutdownTempVal = parseInt(parts[3]);
+    }
+
+    if (!staleDaemon) {
+      const pid = parseInt(statRes, 10);
+      isRunning = Number.isFinite(pid) && pid > 0;
+      daemonPid = isRunning ? pid : null;
+    }
     statusReady = true;
 
     if (plugRes === "1") {
@@ -282,7 +377,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
       isAutoSelecting = false; // 10s hold avoids flicker between switch cycles
     }
 
-    if (!isTransitioning) {
+    if (!staleDaemon) {
       daemonStatus = isRunning ? t("running") : t("stopped");
     }
 
@@ -304,6 +399,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
         resumeThresh = resumeVal;
         pauseThresh = pauseVal;
         shutdownThresh = shutdownVal;
+      }
+
+      if ([maxTempVal, resumeTempVal, shutdownTempVal].every(Number.isFinite)) {
+        maxTemp = maxTempVal;
+        resumeTemp = resumeTempVal;
+        shutdownTemp = shutdownTempVal;
       }
 
       if (resetBattStatsMatch?.[1]) {
@@ -355,13 +456,18 @@ SPDX-License-Identifier: GPL-3.0-or-later
       const wasEmpty = currentSwitch === "";
       currentSwitch = cfgSwitch;
 
+      // Show a manually applied switch (ends with "--") in Manual Override too
+      if (wasEmpty && !manualSwitchInput && cfgSwitch.endsWith("--")) {
+        manualSwitchInput = cfgSwitch;
+      }
+
       // ACC picked a switch on its own: refresh the working-switches list
       if (wasEmpty && cfgSwitch && switchesLoaded) loadChargingSwitches();
     }
 
     // Keep the module description in step with the real daemon state.
     // Thresholds are loaded by now, and we skip while start/stop is in progress.
-    if (!isTransitioning && !initialLoad) syncModuleDescription();
+    if (!staleDaemon && !initialLoad) syncModuleDescription();
   }
 
   async function toggleSetting(key, checked) {
@@ -502,6 +608,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
       testAllPid,
       testWasRunning,
       showAppModal,
+      showProcessInfo,
+      browserOpen: browser.isOpen,
+      browserMode: browser.mode,
+      browserPath: browser.currentPath,
+      showLangModal,
+      showSwitchModal,
       showSystemApps,
       searchQuery,
       userAppsList,
@@ -591,7 +703,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   // =========================
   // WebUI Banner
   // =========================
-  let showLangModal = $state(false);
+  let showLangModal = $state(load("showLangModal", false));
   let currentLocale = $state(getLocale());
   let availableLocales = getAvailableLocales();
   let androidVersion = $state("--");
@@ -786,22 +898,92 @@ SPDX-License-Identifier: GPL-3.0-or-later
   // Daemon Status
   // =========================
   let lastDescStatus = null;
+  // Bumped when a start/stop/restart begins and again when it finishes.
+  let statusEpoch = 0;
   let isRunning = $state(false);
+  let daemonPid = $state(null);
   let isTransitioning = $state(false);
   let statusReady = $state(false);
   let daemonStatus = $state(t("checking"));
 
-  let currentState = $derived(
-    isTransitioning || !statusReady
-      ? "transitioning"
-      : isRunning
-        ? "running"
-        : "stopped",
+  let isDaemonBusy = $derived(
+    isTransitioning || !statusReady || daemonStatus.includes("..."),
   );
+
+  let currentState = $derived(
+    isDaemonBusy ? "transitioning" : isRunning ? "running" : "stopped",
+  );
+
+  let daemonTagLabel = $derived(
+    currentState === "running" && daemonPid
+      ? `accd | PID: ${daemonPid}`
+      : "accd",
+  );
+
+  // Process info is only available while a PID is actually shown
+  let showProcessInfo = $state(load("showProcessInfo", false));
+  let canOpenProcessInfo = $derived(currentState === "running" && !!daemonPid);
+
+  function openProcessInfo() {
+    if (canOpenProcessInfo) showProcessInfo = true;
+  }
+
+  // Daemon stopped or is restarting (PID gone/changing): close the modal.
+  $effect(() => {
+    if (statusReady && !canOpenProcessInfo) showProcessInfo = false;
+  });
+
+  // Resolves to the daemon's PID when waiting for it to run, true when waiting
+  // for it to stop, false on timeout.
+  async function waitForDaemonState(
+    expected,
+    timeout = 10000,
+    replacedPids = null,
+  ) {
+    const interval = 250;
+    const attempts = Math.ceil(timeout / interval);
+
+    for (let i = 0; i < attempts; i++) {
+      try {
+        const res = await exec(
+          replacedPids ? DAEMON_PIDS_CMD : DAEMON_STATUS_CMD,
+        );
+
+        if (res.errno === 0) {
+          if (replacedPids) {
+            const pids = (res.stdout || "").split(/\s+/).filter(Boolean);
+            const oldStillAlive = pids.some((p) => replacedPids.includes(p));
+            const fresh = pids.filter((p) => !replacedPids.includes(p));
+            // lowest fresh PID = the daemon (higher ones would be its subshells)
+            if (fresh.length && !oldStillAlive) return parseInt(fresh[0], 10);
+          } else {
+            const out = res.stdout?.trim();
+            if (Boolean(out && out !== "0") === expected) {
+              return expected ? parseInt(out, 10) : true;
+            }
+          }
+        }
+
+        if (res.errno !== 0) {
+          console.error("Daemon status check failed:", res.stderr);
+        }
+      } catch (e) {
+        console.error("Daemon status check error:", e);
+      }
+
+      if (i < attempts - 1) {
+        await new Promise((resolve) => setTimeout(resolve, interval));
+      }
+    }
+
+    return false;
+  }
 
   function controlDaemon(action) {
     if (isSectionDisabled) return;
+    statusEpoch++;
     isTransitioning = true;
+    daemonPid = null; // never let the old PID outlive the transition
     daemonStatus =
       action === "stop"
         ? t("stopping")
@@ -815,8 +997,17 @@ SPDX-License-Identifier: GPL-3.0-or-later
       const runExec = async () => {
         try {
           let res;
+
+          let oldPids = null;
+          if (action === "restart") {
+            const before = await exec(DAEMON_PIDS_CMD);
+            oldPids = (before.stdout || "").split(/\s+/).filter(Boolean);
+          }
+
           if (action === "stop") {
-            res = await exec("/dev/acca -D stop");
+            res = await exec(
+              "setsid nohup /dev/acca -D stop >/dev/null 2>&1 < /dev/null &",
+            );
           } else {
             res = await exec(`
               ${MOVE_ACCD_SH}
@@ -834,16 +1025,31 @@ SPDX-License-Identifier: GPL-3.0-or-later
               res.stderr,
             );
           }
+
+          const expected = action !== "stop";
+          // accd can take a full loop delay (10-15 s) to react to a stop
+          const timeout = 30000;
+
+          const reached = await waitForDaemonState(expected, timeout, oldPids);
+
+          if (reached) {
+            isRunning = expected;
+            daemonPid = expected && Number.isFinite(reached) ? reached : null;
+          }
+
+          if (!reached) {
+            console.error(
+              `Daemon did not reach the expected state after ${timeout / 1000}s (action: ${action}).`,
+            );
+          }
         } catch (e) {
           console.error("Daemon control error: ", e);
         }
 
-        setTimeout(async () => {
-          isTransitioning = false;
-          await updateStatus();
-
-          await syncModuleDescription(true);
-        }, 2500);
+        statusEpoch++; // invalidate polls that started during the transition
+        isTransitioning = false;
+        await updateStatus();
+        await syncModuleDescription(true);
       };
       runExec();
     }, 150);
@@ -852,8 +1058,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
   async function updateModuleDescription(status) {
     try {
       const res = await exec(`
-      sed -i 's@^description=\\[accd [^]]*\\] | 🟢 [0-9]*% | 🟡 [0-9]*% | 🔴 [0-9]*%@description=[accd ${status}] | 🟢 ${resumeThresh}% | 🟡 ${pauseThresh}% | 🔴 ${shutdownThresh}%@' "${PROP_PATH}"
-    `);
+        sed -i 's@^description=.*|@description=[accd ${status}] | 🟢 ${resumeThresh}% • ${resumeTemp}°C | 🟡 ${pauseThresh}% • ${maxTemp}°C | 🔴 ${shutdownThresh}% • ${shutdownTemp}°C |@' "${PROP_PATH}"
+      `);
 
       if (res.errno !== 0) {
         console.error("Failed to update module description:", res.stderr);
@@ -879,6 +1085,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   let debounceTimeout;
 
   function handleSliderChange(type) {
+    cancelSliderSlide();
     if (type === "shutdown") {
       if (shutdownThresh > 20) shutdownThresh = 20;
       if (shutdownThresh < 0) shutdownThresh = 0;
@@ -941,6 +1148,55 @@ SPDX-License-Identifier: GPL-3.0-or-later
   }
 
   // =========================
+  // Temperature Thresholds
+  // =========================
+  const TEMP_MIN = 20;
+  const TEMP_MAX = 70;
+  let resumeTemp = $state(40);
+  let maxTemp = $state(50);
+  let shutdownTemp = $state(55);
+  let tempDebounceTimeout;
+
+  const clampTemp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const tempPercent = (v) =>
+    clampTemp(((v - TEMP_MIN) / (TEMP_MAX - TEMP_MIN)) * 100, 0, 100);
+
+  function handleTempSliderChange(type) {
+    cancelSliderSlide();
+    if (type === "resume") {
+      resumeTemp = clampTemp(resumeTemp, TEMP_MIN, TEMP_MAX - 2);
+      if (maxTemp <= resumeTemp) maxTemp = resumeTemp + 1;
+      if (shutdownTemp <= maxTemp) shutdownTemp = maxTemp + 1;
+    }
+
+    if (type === "max") {
+      maxTemp = clampTemp(maxTemp, TEMP_MIN + 1, TEMP_MAX - 1);
+      if (resumeTemp >= maxTemp) resumeTemp = maxTemp - 1;
+      if (shutdownTemp <= maxTemp) shutdownTemp = maxTemp + 1;
+    }
+
+    if (type === "shutdown") {
+      shutdownTemp = clampTemp(shutdownTemp, TEMP_MIN + 2, TEMP_MAX);
+      if (maxTemp >= shutdownTemp) maxTemp = shutdownTemp - 1;
+      if (resumeTemp >= maxTemp) resumeTemp = maxTemp - 1;
+    }
+
+    clearTimeout(tempDebounceTimeout);
+    tempDebounceTimeout = setTimeout(async () => {
+      const res = await exec(
+        `/dev/acca -s mt=${maxTemp} rt=${resumeTemp} st=${shutdownTemp}`,
+      );
+      if (res.errno === 0) {
+        await syncConfigEditor();
+        await banner.requireRestart();
+      } else {
+        console.error("Failed to update temperature thresholds:", res.stderr);
+        await updateStatus();
+      }
+    }, 450);
+  }
+
+  // =========================
   // Charging Switch
   // =========================
   let currentSwitch = $state("");
@@ -957,7 +1213,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
   let testAllPolling = false;
   let testAllContainer = $state();
   let switchCardRef = $state();
-  let showSwitchModal = $state(false);
+  let showSwitchModal = $state(load("showSwitchModal", false));
+
+  // A restored switch modal has nothing to show until the list is loaded; if the
+  // list turns out empty, clear the flag so it can't pop open later.
+  $effect(() => {
+    if (switchesLoaded && availableSwitches.length === 0)
+      showSwitchModal = false;
+  });
   let isPlugged = $state(false);
   let isAutoSelecting = $state(false);
   let lastTestingSw = 0;
@@ -1004,6 +1267,20 @@ SPDX-License-Identifier: GPL-3.0-or-later
     statusReady &&
       !initialLoad &&
       (currentSwitch === "" || currentSwitch === "Automatic"),
+  );
+
+  const manualSwitchValue = (input) => {
+    const base = input.trim().replace(/\s*--$/, "");
+    return base ? `${base} --` : "";
+  };
+
+  const withoutExtraSpaces = (v) => v.trim().replace(/\s+/g, " ");
+
+  // True when Manual Override already matches the switch in effect
+  let manualUnchanged = $derived(
+    !!manualSwitchValue(manualSwitchInput) &&
+      withoutExtraSpaces(manualSwitchValue(manualSwitchInput)) ===
+        withoutExtraSpaces(currentSwitch),
   );
 
   async function handleSelectSwitch(value) {
@@ -1092,11 +1369,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
   }
 
   async function applyManualSwitch() {
-    if (!manualSwitchInput || isSavingSwitch) return;
-
-    // If the user didn't manually append " --", do it for them to disable the automated fallback process
-    let value = manualSwitchInput.trim();
-    if (!value.endsWith("--")) value += " --";
+    // Appends " --" if the user didn't, which disables the automated fallback process
+    const value = manualSwitchValue(manualSwitchInput);
+    if (!value || isSavingSwitch || manualUnchanged) return;
 
     isSavingSwitch = true; // keeps the status poll from overwriting currentSwitch mid-save
     try {
@@ -1338,44 +1613,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   let systemAppsList = $state(load("systemAppsList", []));
   let selectedApps = $state(load("selectedApps", []));
   let idleApps = $state([]);
-  let searchExpanded = $state(false);
-  let iconsLoading = $state(false);
-  let loadedIconCount = $state(0);
-  let iconLoadTotal = $state(0);
-
-  // Combine, filter by search query, and sort reactively based on the System Apps toggle
-  const displayedApps = $derived(
-    (showSystemApps
-      ? [...userAppsList, ...systemAppsList]
-      : [
-          ...userAppsList,
-          ...systemAppsList.filter(
-            (app) =>
-              idleApps.includes(app.pkg) || selectedApps.includes(app.pkg),
-          ),
-        ]
-    )
-      .filter((app) => {
-        const query = searchQuery.trim().toLowerCase();
-        if (!query) return true;
-        return (
-          app.name.toLowerCase().includes(query) ||
-          app.pkg.toLowerCase().includes(query)
-        );
-      })
-      .sort((a, b) => {
-        // Compare against the saved state (idleApps)
-        const aSelected = idleApps.includes(a.pkg);
-        const bSelected = idleApps.includes(b.pkg);
-
-        // Push already-saved apps above unselected apps
-        if (aSelected && !bSelected) return -1;
-        if (!aSelected && bSelected) return 1;
-
-        // Fallback to alphabetical sorting by name
-        return a.name.localeCompare(b.name);
-      }),
-  );
+  let idleAppsModal;
 
   async function saveIdleApps() {
     const isUnchanged =
@@ -1402,128 +1640,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
     }
   }
 
-  function handleAppIconLoad() {
-    loadedIconCount += 1;
-
-    if (loadedIconCount >= iconLoadTotal) {
-      iconsLoading = false;
-    }
-  }
-
-  function handleAppIconError() {
-    loadedIconCount += 1;
-
-    if (loadedIconCount >= iconLoadTotal) {
-      iconsLoading = false;
-    }
-  }
-
   async function openIdleAppsModal() {
     selectedApps = [...idleApps];
     searchQuery = "";
-    searchExpanded = false;
     showAppModal = true;
     showSystemApps = false;
 
-    if (userAppsList.length === 0) {
-      iconsLoading = true;
-      await tick();
-      await yieldToUI();
-      await loadInstalledApps();
-    }
+    await idleAppsModal?.prepare();
   }
-
-  async function loadInstalledApps() {
-    try {
-      if (
-        typeof listPackages !== "function" ||
-        typeof getPackagesInfo !== "function"
-      ) {
-        console.error(
-          "KernelSU package APIs are unavailable. App lists cannot be loaded.",
-        );
-        iconsLoading = false;
-        return;
-      }
-
-      const userPkgs = listPackages("user") || [];
-      if (userPkgs.length > 0) {
-        const userInfos = getPackagesInfo(userPkgs) || [];
-        userAppsList = userInfos.map((info) => ({
-          pkg: info.packageName,
-          name: info.appLabel || info.packageName,
-          iconUrl: `ksu://icon/${info.packageName}`,
-          initial: (info.appLabel || info.packageName).charAt(0).toUpperCase(),
-        }));
-      }
-
-      const sysPkgs = listPackages("system") || [];
-      if (sysPkgs.length > 0) {
-        const sysInfos = getPackagesInfo(sysPkgs) || [];
-        systemAppsList = sysInfos.map((info) => ({
-          pkg: info.packageName,
-          name: info.appLabel || info.packageName,
-          iconUrl: `ksu://icon/${info.packageName}`,
-          initial: (info.appLabel || info.packageName).charAt(0).toUpperCase(),
-        }));
-      }
-
-      await tick();
-
-      loadedIconCount = 0;
-      iconLoadTotal = displayedApps.length;
-
-      if (iconLoadTotal === 0) {
-        iconsLoading = false;
-      } else {
-        setTimeout(() => {
-          iconsLoading = false;
-        }, 6000);
-      }
-    } catch (e) {
-      console.error("Failed to load installed apps:", e);
-      iconsLoading = false;
-    }
-  }
-
-  function toggleApp(pkg) {
-    if (selectedApps.includes(pkg)) {
-      selectedApps = selectedApps.filter((p) => p !== pkg);
-    } else {
-      selectedApps = [...selectedApps, pkg];
-    }
-  }
-
-  function clearAllApps() {
-    selectedApps = [];
-  }
-
-  function checkOverflow(node) {
-    const determineOverflow = () => {
-      if (node.scrollWidth > node.clientWidth) {
-        node.classList.add("is-overflowing");
-      } else {
-        node.classList.remove("is-overflowing");
-      }
-    };
-
-    const observer = new ResizeObserver(determineOverflow);
-    observer.observe(node);
-
-    return {
-      destroy() {
-        observer.disconnect();
-      },
-    };
-  }
-
-  $effect(() => {
-    if (showAppModal) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-  });
 
   // =========================
   // Config Editor
@@ -1758,6 +1882,222 @@ SPDX-License-Identifier: GPL-3.0-or-later
     });
   }
 
+  // =========================
+  // Per-section reset
+  // =========================
+  const cfgValue = (cfg, key) => {
+    const m = (cfg || "").match(new RegExp(`^${key}\\s*=\\s*(.*)$`, "m"));
+    return m ? m[1].split("#")[0].trim() : "";
+  };
+  const cfgArray = (cfg, key) => {
+    const m = cfgValue(cfg, key).match(/^\(([^)]*)\)/);
+    return m ? m[1].trim().split(/\s+/).filter(Boolean) : [];
+  };
+  const cfgList = (cfg, key) =>
+    cfgValue(cfg, key)
+      .replace(/^[("']+|[)"']+$/g, "")
+      .split(/[\s,]+/)
+      .filter(Boolean)
+      .join(",");
+
+  // chargingSwitch=(battery/x 1 0 --)  ->  battery/x 1 0 --   ("" when unset)
+  const cfgSwitch = (cfg) =>
+    cfgValue(cfg, "chargingSwitch")
+      .replace(/^[("']+|[)"']+$/g, "")
+      .trim();
+
+  // read(cfg): this section's values, keyed by the `acca -s` alias that sets them.
+  // fallback: used only if ACC's default-config.txt can't be read/parsed.
+  const SECTION_RESETS = {
+    // Current switch + manual override (same config value) and force off.
+    // Working switches come from a log file, so they aren't part of this.
+    switch: {
+      resetsSwitch: true,
+      read: (c) => ({ s: cfgSwitch(c), fo: cfgValue(c, "forceOff") }),
+      fallback: { s: "", fo: "false" },
+    },
+    thresholds: {
+      read: (c) => {
+        const a = cfgArray(c, "capacity");
+        return { sc: a[0], rc: a[2], pc: a[3] };
+      },
+      fallback: { sc: "5", rc: "70", pc: "75" },
+    },
+    temperature: {
+      read: (c) => {
+        const a = cfgArray(c, "temperature");
+        return { mt: a[1], rt: a[2], st: a[3] };
+      },
+      fallback: { mt: "50", rt: "40", st: "55" },
+    },
+    idle: {
+      read: (c) => ({
+        aiapc: cfgValue(c, "allowIdleAbovePcap"),
+        pbim: cfgValue(c, "prioritizeBattIdleMode"),
+        om: cfgValue(c, "offMid"),
+        ia: cfgList(c, "idleApps"),
+      }),
+      fallback: { aiapc: "true", pbim: "true", om: "true", ia: "" },
+    },
+    stats: {
+      read: (c) => {
+        const a = cfgArray(c, "resetBattStats");
+        return { rbsp: a[0], rbsu: a[1], rbspl: a[2] };
+      },
+      fallback: { rbsp: "false", rbsu: "false", rbspl: "false" },
+    },
+  };
+
+  // The values to restore: ACC's defaults, field by field. Explicit values are
+  // written (not `var=`), so this doesn't depend on how ACC treats empty values.
+  function sectionTarget(spec, defaultText) {
+    const d = spec.read(defaultText);
+    return Object.fromEntries(
+      Object.entries(spec.fallback).map(([k, fb]) => [
+        k,
+        d[k] !== undefined && (d[k] !== "" || k === "ia") ? d[k] : fb,
+      ]),
+    );
+  }
+
+  const sectionMatches = (current, target) =>
+    Object.keys(target).every((k) => String(current[k] ?? "") === target[k]);
+
+  let sectionResetBusy = false;
+
+  const SLIDER_STATE = {
+    sc: [() => shutdownThresh, (v) => (shutdownThresh = v)],
+    rc: [() => resumeThresh, (v) => (resumeThresh = v)],
+    pc: [() => pauseThresh, (v) => (pauseThresh = v)],
+    mt: [() => maxTemp, (v) => (maxTemp = v)],
+    rt: [() => resumeTemp, (v) => (resumeTemp = v)],
+    st: [() => shutdownTemp, (v) => (shutdownTemp = v)],
+  };
+  let sliderSlideFrame = 0;
+
+  function cancelSliderSlide() {
+    cancelAnimationFrame(sliderSlideFrame);
+    sliderSlideFrame = 0;
+  }
+
+  function slideSliders(targets, duration = 350) {
+    cancelSliderSlide();
+
+    const moves = Object.entries(targets)
+      .filter(([k, v]) => SLIDER_STATE[k] && Number.isFinite(parseInt(v, 10)))
+      .map(([k, v]) => ({
+        set: SLIDER_STATE[k][1],
+        from: SLIDER_STATE[k][0](),
+        to: parseInt(v, 10),
+      }));
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      moves.forEach((m) => m.set(m.to));
+      return;
+    }
+
+    const t0 = performance.now();
+    const step = (now) => {
+      const p = Math.min((now - t0) / duration, 1);
+      const ease = 1 - Math.pow(1 - p, 3); // cubic-out
+      for (const m of moves) {
+        m.set(p < 1 ? Math.round(m.from + (m.to - m.from) * ease) : m.to);
+      }
+      sliderSlideFrame = p < 1 ? requestAnimationFrame(step) : 0;
+    };
+    sliderSlideFrame = requestAnimationFrame(step);
+  }
+
+  async function resetSection(id) {
+    const spec = SECTION_RESETS[id];
+    if (!spec || sectionResetBusy || isSectionDisabled) return;
+
+    const read = async (path) =>
+      (await exec(`cat ${path} 2>/dev/null`)).stdout || "";
+
+    const defaultText = await read(DEFAULT_CONFIG_PATH);
+    const target = sectionTarget(spec, defaultText);
+
+    if (sectionMatches(spec.read(await read(CONFIG_PATH)), target)) {
+      if (spec.resetsSwitch) manualSwitchInput = ""; // unapplied text counts too
+      toast.info(t("sectionAlreadyDefault"));
+      return;
+    }
+
+    await toast.confirm(t("confirmResetSection"), {
+      action: async () => {
+        sectionResetBusy = true;
+        // Charging Switch section only: keep the status poll from overwriting
+        // currentSwitch mid-reset (the other sections let the UI show the
+        // real config afterwards)
+        if (spec.resetsSwitch) isSavingSwitch = true;
+        // a pending slider write would otherwise land after the reset
+        clearTimeout(debounceTimeout);
+        clearTimeout(tempDebounceTimeout);
+
+        let res = null;
+        try {
+          const cfgBefore = await read(CONFIG_PATH);
+          const current = spec.read(cfgBefore);
+
+          // Only write what actually differs, so settings that are already at
+          // their default are left untouched.
+          const changed = Object.entries(target).filter(
+            ([k, v]) => String(current[k] ?? "") !== v,
+          );
+          res = await exec(
+            `/dev/acca -s ${changed.map(([k, v]) => `${k}="${v}"`).join(" ")}`,
+          );
+          if (res.errno !== 0) {
+            console.error("Section reset failed:", res.stderr);
+          }
+
+          const after = spec.read(await read(CONFIG_PATH));
+          if (!sectionMatches(after, target)) {
+            console.error("Section reset did not apply:", {
+              section: id,
+              errno: res.errno,
+              want: target,
+              got: after,
+            });
+            toast.error(t("failedResetSection"));
+            await updateStatus();
+            return;
+          }
+
+          // Reload the UI values from the config, but keep any unsaved text in
+          // the config editor.
+          if (spec.resetsSwitch) {
+            currentSwitch = target.s;
+            manualSwitchInput = "";
+          }
+          if (id === "thresholds" || id === "temperature") {
+            slideSliders(target);
+          } else {
+            keepRestoredEdits = true;
+            initialLoad = true;
+            await updateStatus();
+          }
+          await syncConfigEditor();
+          toast.success(t("sectionResetDone"));
+
+          if (isRunning) {
+            await banner.clearRestart();
+            controlDaemon("restart");
+          } else {
+            await banner.requireRestart();
+          }
+        } catch (e) {
+          console.error("Error resetting section:", e);
+          toast.error(t("failedResetSection"));
+        } finally {
+          sectionResetBusy = false;
+          if (spec.resetsSwitch) isSavingSwitch = false;
+        }
+      },
+    });
+  }
+
   function getConfigHighlightedText(text, query, matches, currentIndex) {
     if (!text) return "";
     const escapeHtml = (str) =>
@@ -1881,9 +2221,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     logsContent = t("loadingLogs");
 
     const path =
-      type === "volatile"
-        ? "/dev/.vr25/acc/*.log"
-        : "/data/adb/vr25/acc-data/logs/*.log";
+      type === "volatile" ? LOGS_VOLATILE_GLOB : LOGS_PERSISTENT_GLOB;
 
     const res = await exec(`tail -n 50 ${path} 2>/dev/null`);
     logsContent = res.stdout || t("empty");
@@ -1913,8 +2251,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
       const path =
         activeLogType === "volatile"
-          ? "/dev/.vr25/acc/*.log"
-          : "/data/adb/vr25/acc-data/logs/*.log";
+          ? LOGS_VOLATILE_GLOB
+          : LOGS_PERSISTENT_GLOB;
 
       const res = await exec(`tail -n 50 ${path} 2>/dev/null`);
       const newContent = res.stdout || t("empty");
@@ -2078,6 +2416,212 @@ SPDX-License-Identifier: GPL-3.0-or-later
       scrollToMatch(logContainer, 0);
     });
   });
+
+  // =========================
+  // Backup & Restore
+  // =========================
+  const MAX_CONFIG_BYTES = 256 * 1024;
+
+  const normalizeConfig = (value) => String(value).replaceAll("\r", "");
+  const browser = new DirectoryBrowser(exec);
+  let isTransferringConfig = $state(false);
+
+  function openExportBrowser(startPath = BROWSER_ROOT) {
+    return browser.open(startPath, {
+      mode: "dir",
+      rootPath: BROWSER_ROOT,
+      title: t("exportConfig"),
+      confirmLabel: t("export"),
+      onSelect: exportConfig,
+    });
+  }
+
+  function openImportBrowser(startPath = BROWSER_ROOT) {
+    return browser.open(startPath, {
+      mode: "file",
+      rootPath: BROWSER_ROOT,
+      filterExtensions: [".txt", ".conf"],
+      title: t("importConfig"),
+      confirmLabel: t("import"),
+      onSelect: importConfig,
+    });
+  }
+
+  // Bring the browser back after a rotation, in the same mode and folder
+  if (load("browserOpen", false)) {
+    const restoredPath = load("browserPath", BROWSER_ROOT);
+    if (load("browserMode", "dir") === "file") openImportBrowser(restoredPath);
+    else openExportBrowser(restoredPath);
+  }
+
+  async function exportConfig(dir) {
+    if (isTransferringConfig) return;
+    isTransferringConfig = true;
+
+    try {
+      const stamp =
+        (await exec("date +%Y%m%d-%H%M%S")).stdout?.trim() || `${Date.now()}`;
+      const dest = `${dir.replace(/\/+$/, "")}/acc-config_${stamp}.txt`;
+      const q = shellQuote(dest);
+
+      const res = await exec(
+        `cp ${CONFIG_PATH} ${q} && chmod 0666 ${q} 2>/dev/null; [ -s ${q} ]`,
+      );
+
+      if (res.errno === 0) {
+        toast.success(t("exportedTo", { path: dest }));
+      } else {
+        toast.error(t("failedExportConfig"));
+      }
+    } catch (e) {
+      console.error("Error exporting config:", e);
+      toast.error(t("failedExportConfig"));
+    } finally {
+      isTransferringConfig = false;
+    }
+  }
+
+  // Values of an array setting, even when it spans several lines; comments
+  // are dropped. ([] when unset or empty)
+  function cfgArrayAll(cfg, key) {
+    const m = (cfg || "").match(
+      new RegExp(`^${key}\\s*=\\s*\\(([^)]*)\\)`, "m"),
+    );
+    if (!m) return [];
+    return m[1]
+      .split("\n")
+      .map((line) => line.split("#")[0])
+      .join(" ")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+  }
+
+  // A config can run code as root: ":" lines are one-line shell scripts, and a
+  // few settings hold commands or write to system files. List what a file has.
+  function configRisks(text) {
+    const unquote = (v) => v.replace(/^['"]+|['"]+$/g, "").trim();
+    const risks = [];
+
+    if (/^:/m.test(text)) risks.push("one-line scripts (:)");
+    if (unquote(cfgValue(text, "runCmdOnPause"))) risks.push("runCmdOnPause");
+
+    const override = unquote(cfgValue(text, "battStatusOverride"));
+    if (override && !/^(Idle|Discharging)$/.test(override)) {
+      risks.push("battStatusOverride");
+    }
+
+    // Only entries that actually write something count; "--exit" is a flag
+    for (const key of ["applyOnBoot", "applyOnPlug"]) {
+      const hasValue = cfgArrayAll(text, key)
+        .map(unquote)
+        .some((v) => v && v !== "--exit");
+      if (hasValue) risks.push(key);
+    }
+
+    // A plain number is just a limit; file entries (paths) write to files
+    for (const key of ["maxChargingCurrent", "maxChargingVoltage"]) {
+      if (cfgArrayAll(text, key).some((v) => /\/|::/.test(unquote(v)))) {
+        risks.push(key);
+      }
+    }
+    return risks;
+  }
+
+  async function importConfig(path) {
+    if (isTransferringConfig) return;
+    const src = shellQuote(path);
+
+    const size = parseInt(
+      (await exec(`stat -c %s ${src} 2>/dev/null`)).stdout,
+      10,
+    );
+    if (!(size > 0 && size <= MAX_CONFIG_BYTES)) {
+      toast.error(t("invalidConfigFile"));
+      return;
+    }
+
+    const text = (await exec(`cat ${src} 2>/dev/null`)).stdout || "";
+    const importedConfig = normalizeConfig(text);
+
+    if (!/^configVerCode=202505180$/m.test(importedConfig)) {
+      toast.error(t("invalidConfigFile"));
+      return;
+    }
+
+    const currentConfig = normalizeConfig(
+      (await exec(`cat ${shellQuote(CONFIG_PATH)} 2>/dev/null`)).stdout || "",
+    );
+
+    if (importedConfig === currentConfig) {
+      toast.info(t("configAlreadyInEffect"));
+      return;
+    }
+
+    const risks = configRisks(importedConfig);
+    const message = risks.length
+      ? t("confirmImportConfigRisky", { items: risks.join(", ") })
+      : t("confirmImportConfig");
+
+    await toast.confirm(message, {
+      action: async () => {
+        isTransferringConfig = true;
+
+        try {
+          // Back up, then replace the config in place (keeps its owner and
+          // SELinux context), stripping any Windows line endings.
+          const res = await exec(`
+          trap 'rm -f "${CONFIG_IMPORT_TMP}"' EXIT
+
+          if ! cp "${CONFIG_PATH}" "${CONFIG_BACKUP_PATH}"; then
+            exit 1
+          fi
+
+          if ! tr -d '\\r' < ${src} > "${CONFIG_IMPORT_TMP}"; then
+            exit 1
+          fi
+
+          if [ ! -s "${CONFIG_IMPORT_TMP}" ]; then
+            exit 1
+          fi
+
+          if ! cat "${CONFIG_IMPORT_TMP}" > "${CONFIG_PATH}"; then
+            exit 1
+          fi
+        `);
+
+          const after =
+            (await exec(`cat ${CONFIG_PATH} 2>/dev/null`)).stdout || "";
+
+          if (res.errno !== 0 || after !== importedConfig) {
+            // Restore the previous config without replacing the original file.
+            await exec(`cat "${CONFIG_BACKUP_PATH}" > "${CONFIG_PATH}"`);
+            toast.error(t("failedImportConfig"));
+            return;
+          }
+
+          await loadChargingSwitches();
+          configText = after;
+          originalConfigText = after;
+          initialLoad = true;
+          await updateStatus();
+          toast.success(t("configImported"));
+
+          if (isRunning) {
+            await banner.clearRestart();
+            controlDaemon("restart");
+          } else {
+            await banner.requireRestart();
+          }
+        } catch (e) {
+          console.error("Error importing config:", e);
+          toast.error(t("failedImportConfig"));
+        } finally {
+          isTransferringConfig = false;
+        }
+      },
+    });
+  }
 
   // =========================
   // Lifecycle
@@ -2388,9 +2932,37 @@ SPDX-License-Identifier: GPL-3.0-or-later
         <IMaterialSymbolsBuild class="mi-icon" />
         <div class="section-title">{t("daemon")}</div>
       </div>
-      <span id="bat-status" class={currentState}>
-        {daemonStatus}
-      </span>
+      <div class="status-group">
+        <button
+          type="button"
+          class="version-tag pid-tag"
+          class:clickable={canOpenProcessInfo}
+          aria-disabled={!canOpenProcessInfo}
+          aria-label={canOpenProcessInfo ? t("processInfo") : undefined}
+          onclick={openProcessInfo}
+          use:smoothWidth={daemonTagLabel}
+        >
+          {#key daemonTagLabel}
+            <span
+              class="status-label"
+              in:fade={{ duration: 220, easing: cubicOut }}
+              >{daemonTagLabel}</span
+            >
+          {/key}
+        </button>
+        <span
+          id="bat-status"
+          class={currentState}
+          use:smoothWidth={daemonStatus}
+        >
+          {#key daemonStatus}
+            <span
+              class="status-label"
+              in:fade={{ duration: 220, easing: cubicOut }}>{daemonStatus}</span
+            >
+          {/key}
+        </span>
+      </div>
     </div>
 
     <div class="btn-row">
@@ -2398,28 +2970,22 @@ SPDX-License-Identifier: GPL-3.0-or-later
         id="btn-start"
         onclick={() => controlDaemon("start")}
         class="m3-btn btn-primary"
-        disabled={!statusReady ||
-          isTransitioning ||
-          isSectionDisabled ||
-          isRunning}>{t("start")}</button
+        disabled={isDaemonBusy || isSectionDisabled || isRunning}
+        >{t("start")}</button
       >
       <button
         id="btn-stop"
         onclick={() => controlDaemon("stop")}
         class="m3-btn btn-danger"
-        disabled={!statusReady ||
-          isTransitioning ||
-          isSectionDisabled ||
-          !isRunning}>{t("stop")}</button
+        disabled={isDaemonBusy || isSectionDisabled || !isRunning}
+        >{t("stop")}</button
       >
       <button
         id="btn-banner-restart"
         onclick={() => controlDaemon("restart")}
         class="m3-btn btn-restart-action"
-        disabled={!statusReady ||
-          isTransitioning ||
-          isSectionDisabled ||
-          !isRunning}>{t("restart")}</button
+        disabled={isDaemonBusy || isSectionDisabled || !isRunning}
+        >{t("restart")}</button
       >
     </div>
   </section>
@@ -2431,6 +2997,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
         <IMaterialSymbolsSwitch class="mi-icon" />
         <div class="section-title">{t("chargingSwitchSection")}</div>
       </div>
+      {@render resetSectionBtn("switch")}
     </div>
 
     <!-- Current Switch -->
@@ -2589,7 +3156,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
       <button
         onclick={applyManualSwitch}
         class="m3-btn btn-secondary m3-btn-centered"
-        disabled={!manualSwitchInput || manualSwitchInput === currentSwitch}
+        disabled={!manualSwitchValue(manualSwitchInput) || manualUnchanged}
       >
         <span>{t("applyManual")}</span>
       </button>
@@ -2628,6 +3195,18 @@ SPDX-License-Identifier: GPL-3.0-or-later
     {/if}
   </section>
 
+  {#snippet resetSectionBtn(id)}
+    <button
+      type="button"
+      class="info-btn reset-section-btn"
+      onclick={() => resetSection(id)}
+      aria-label={t("resetSectionLabel")}
+      title={t("resetSectionLabel")}
+    >
+      <IMaterialSymbolsResetWrench class="mi-icon" />
+    </button>
+  {/snippet}
+
   {#snippet noSwitchHint()}
     {#if noSwitch}
       <div
@@ -2644,8 +3223,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <div class="header-row section-divider header-wrap">
       <div class="title-group">
         <IMaterialSymbolsBatteryChargingFull class="mi-icon" />
-        <div class="section-title">{t("chargingThresholds")}</div>
+        <div class="section-title">{t("capacityThresholds")}</div>
       </div>
+      {@render resetSectionBtn("thresholds")}
       {@render noSwitchHint()}
     </div>
 
@@ -2716,6 +3296,90 @@ SPDX-License-Identifier: GPL-3.0-or-later
     </div>
   </section>
 
+  <!-- Temperature Thresholds -->
+  <section class="m3-card" class:disabled-section={isSectionDisabled}>
+    <div class="header-row section-divider header-wrap">
+      <div class="title-group">
+        <IMaterialSymbolsThermometerAlert class="mi-icon" />
+        <div class="section-title">{t("temperatureThresholds")}</div>
+      </div>
+      {@render resetSectionBtn("temperature")}
+      {@render noSwitchHint()}
+    </div>
+
+    <div class="slider-wrapper">
+      <div class="flex justify-between">
+        <div class="label-text">{t("resumeAt")}</div>
+        <div class="thresh-label">{resumeTemp} °C</div>
+      </div>
+      <div
+        class="slider-container resume"
+        style="--percent: {tempPercent(resumeTemp)}%;"
+      >
+        <input
+          type="range"
+          min={TEMP_MIN}
+          max={TEMP_MAX}
+          step="1"
+          disabled={isSectionDisabled}
+          bind:value={resumeTemp}
+          oninput={() => handleTempSliderChange("resume")}
+        />
+        <div class="slider-track-visual">
+          <div class="slider-track-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slider-wrapper stop-spacing">
+      <div class="flex justify-between">
+        <div class="label-text">{t("pauseAt")}</div>
+        <div class="thresh-label">{maxTemp} °C</div>
+      </div>
+      <div
+        class="slider-container pause"
+        style="--percent: {tempPercent(maxTemp)}%;"
+      >
+        <input
+          type="range"
+          min={TEMP_MIN}
+          max={TEMP_MAX}
+          step="1"
+          disabled={isSectionDisabled}
+          bind:value={maxTemp}
+          oninput={() => handleTempSliderChange("max")}
+        />
+        <div class="slider-track-visual">
+          <div class="slider-track-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slider-wrapper stop-spacing">
+      <div class="flex justify-between">
+        <div class="label-text">{t("shutdownAt")}</div>
+        <div class="thresh-label">{shutdownTemp} °C</div>
+      </div>
+      <div
+        class="slider-container shutdown"
+        style="--percent: {tempPercent(shutdownTemp)}%;"
+      >
+        <input
+          type="range"
+          min={TEMP_MIN}
+          max={TEMP_MAX}
+          step="1"
+          disabled={isSectionDisabled}
+          bind:value={shutdownTemp}
+          oninput={() => handleTempSliderChange("shutdown")}
+        />
+        <div class="slider-track-visual">
+          <div class="slider-track-fill"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- Idle Mode -->
   <section class="m3-card" class:disabled-section={isSectionDisabled}>
     <div class="header-row section-divider header-wrap">
@@ -2723,6 +3387,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
         <IMaterialSymbolsEnergySavingsLeaf class="mi-icon" />
         <div class="section-title">{t("idleMode")}</div>
       </div>
+      {@render resetSectionBtn("idle")}
       {@render noSwitchHint()}
     </div>
 
@@ -2874,169 +3539,17 @@ SPDX-License-Identifier: GPL-3.0-or-later
   </section>
 
   <!-- Idle Apps Modal -->
-  {#if showAppModal}
-    <div
-      class="modal-backdrop"
-      transition:fade={{ duration: 250, easing: cubicOut }}
-    >
-      <div
-        class="m3-modal"
-        transition:fly={{ y: 40, duration: 280, easing: cubicOut }}
-      >
-        <!-- Header -->
-        <div class="modal-header">
-          <div class="modal-title-group">
-            <IMaterialSymbolsApps class="mi-icon" />
-            <h3 class="modal-title">{t("selectIdleApps")}</h3>
-          </div>
-          <button
-            class="modal-close-btn"
-            onclick={() => (showAppModal = false)}
-            aria-label={t("close")}
-          >
-            <IMaterialSymbolsClose class="mi-icon" />
-          </button>
-        </div>
-
-        <!-- Top Controls -->
-        <div class="modal-top-bar">
-          <!-- Clear All -->
-          <button
-            class="btn-clear-all"
-            type="button"
-            onclick={clearAllApps}
-            disabled={selectedApps.length === 0 || iconsLoading}
-          >
-            <IMaterialSymbolsClearAll class="mi-icon" />
-            <span class="btn-text">{t("clearAll")}</span>
-          </button>
-
-          <!-- Search -->
-          <div
-            class="search-input-wrapper"
-            class:expanded={searchExpanded}
-            class:disabled-section={iconsLoading}
-          >
-            <IMaterialSymbolsSearch class="mi-icon search-icon" />
-
-            <input
-              type="text"
-              class="search-input"
-              placeholder={t("searchAppsPlaceholder")}
-              bind:value={searchQuery}
-              onclick={() => !iconsLoading && (searchExpanded = true)}
-              disabled={iconsLoading}
-            />
-
-            {#if searchExpanded}
-              <button
-                type="button"
-                class="clear-search-btn"
-                onclick={() => {
-                  searchQuery = "";
-                  searchExpanded = false;
-                }}
-                aria-label={t("closeSearchLabel")}
-              >
-                <IMaterialSymbolsClose class="mi-icon" />
-              </button>
-            {/if}
-          </div>
-
-          <!-- System Apps -->
-          <label class="sys-toggle-pill" class:disabled-section={iconsLoading}>
-            <IMaterialSymbolsAndroid class="mi-icon" />
-
-            <span class="btn-text">{t("systemApps")}</span>
-
-            <span class="m3-switch">
-              <input
-                type="checkbox"
-                bind:checked={showSystemApps}
-                disabled={iconsLoading}
-              />
-              <span class="slider"></span>
-            </span>
-          </label>
-        </div>
-
-        <!-- Scrollable App List -->
-        <div class="app-list-wrapper">
-          <div class="app-list" class:app-list-hidden={iconsLoading}>
-            {#each displayedApps as app (app.pkg)}
-              <label
-                class="app-item"
-                class:selected={selectedApps.includes(app.pkg)}
-              >
-                <div class="app-avatar">
-                  <img
-                    class="app-icon-img"
-                    src={app.iconUrl}
-                    alt=""
-                    aria-hidden="true"
-                    onload={handleAppIconLoad}
-                    onerror={handleAppIconError}
-                  />
-                  <span class="app-initial">{app.initial}</span>
-                </div>
-
-                <div class="app-info">
-                  <span class="app-name">{app.name}</span>
-
-                  <div class="app-pkg-ticker" use:checkOverflow>
-                    <span class="app-pkg">{app.pkg}</span>
-                  </div>
-                </div>
-
-                <div class="app-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={selectedApps.includes(app.pkg)}
-                    onchange={() => toggleApp(app.pkg)}
-                  />
-                  <span class="checkmark">
-                    <IMaterialSymbolsCheck class="mi-icon" />
-                  </span>
-                </div>
-              </label>
-            {/each}
-
-            {#if displayedApps.length === 0}
-              <div class="empty-state">
-                <IMaterialSymbolsInbox class="mi-icon" />
-                <p>{t("noAppsFound")}</p>
-              </div>
-            {/if}
-          </div>
-
-          {#if iconsLoading}
-            <div class="app-list-loading">
-              <span class="m3-spinner" aria-label={t("loadingApps")}></span>
-            </div>
-          {/if}
-        </div>
-
-        <!-- Footer -->
-        <div class="modal-footer">
-          <button
-            class="m3-btn btn-secondary modal-action-btn"
-            onclick={() => (showAppModal = false)}
-          >
-            {t("cancel")}
-          </button>
-          <button
-            class="m3-btn btn-primary modal-action-btn"
-            onclick={saveIdleApps}
-          >
-            {t("confirm")}
-            {#if selectedApps.length > 0 && !iconsLoading}
-              <span class="selection-count">{selectedApps.length}</span>
-            {/if}
-          </button>
-        </div>
-      </div>
-    </div>
-  {/if}
+  <IdleAppsModal
+    bind:this={idleAppsModal}
+    bind:isOpen={showAppModal}
+    bind:showSystemApps
+    bind:searchQuery
+    bind:selectedApps
+    bind:userAppsList
+    bind:systemAppsList
+    {idleApps}
+    onConfirm={saveIdleApps}
+  />
 
   <!-- Reset Battery Stats -->
   <section class="m3-card" class:disabled-section={isSectionDisabled}>
@@ -3045,6 +3558,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
         <IMaterialSymbolsSync class="mi-icon" />
         <div class="section-title">{t("resetBatteryStats")}</div>
       </div>
+      {@render resetSectionBtn("stats")}
     </div>
 
     <!-- On Pause -->
@@ -3152,70 +3666,74 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
   <!-- Config File -->
   <section class="m3-card" class:disabled-section={isSectionDisabled}>
-    <div class="header-row">
-      <div class="title-group">
-        <IMaterialSymbolsEditNote class="mi-icon" />
-        <div class="section-title">{t("config")}</div>
-      </div>
-      <div class="config-controls">
+    <div class="header-row header-split" use:headerSplit>
+      <div class="header-main">
+        <div class="title-group">
+          <IMaterialSymbolsEditNote class="mi-icon" />
+          <div class="section-title">{t("config")}</div>
+        </div>
         {#if isEditorOpen}
-          <button
-            class="log-poll-btn"
-            class:active={isConfigSearchOpen}
-            onclick={() => {
-              isConfigSearchOpen = !isConfigSearchOpen;
-              if (!isConfigSearchOpen) configSearchQuery = "";
-            }}
-            title={t("searchConfig")}
-            in:fade={{ duration: 180, easing: cubicOut }}
-            out:fade={{ duration: 140, easing: cubicOut }}
-          >
-            <IMaterialSymbolsSearch />
-          </button>
+          <div class="config-controls">
+            <button
+              class="log-poll-btn"
+              class:active={isConfigSearchOpen}
+              onclick={() => {
+                isConfigSearchOpen = !isConfigSearchOpen;
+                if (!isConfigSearchOpen) configSearchQuery = "";
+              }}
+              title={t("searchConfig")}
+              in:fade={{ duration: 180, easing: cubicOut }}
+              out:fade={{ duration: 140, easing: cubicOut }}
+            >
+              <IMaterialSymbolsSearch />
+            </button>
 
-          <button
-            class="log-poll-btn"
-            onclick={undoConfig}
-            disabled={!canUndo}
-            title={t("undo")}
-            in:fade={{ duration: 180, easing: cubicOut }}
-            out:fade={{ duration: 140, easing: cubicOut }}
-          >
-            <IMaterialSymbolsUndo />
-          </button>
+            <button
+              class="log-poll-btn"
+              onclick={undoConfig}
+              disabled={!canUndo}
+              title={t("undo")}
+              in:fade={{ duration: 180, easing: cubicOut }}
+              out:fade={{ duration: 140, easing: cubicOut }}
+            >
+              <IMaterialSymbolsUndo />
+            </button>
 
-          <button
-            class="log-poll-btn"
-            onclick={redoConfig}
-            disabled={!canRedo}
-            title={t("redo")}
-            in:fade={{ duration: 180, easing: cubicOut }}
-            out:fade={{ duration: 140, easing: cubicOut }}
-          >
-            <IMaterialSymbolsRedo />
-          </button>
+            <button
+              class="log-poll-btn"
+              onclick={redoConfig}
+              disabled={!canRedo}
+              title={t("redo")}
+              in:fade={{ duration: 180, easing: cubicOut }}
+              out:fade={{ duration: 140, easing: cubicOut }}
+            >
+              <IMaterialSymbolsRedo />
+            </button>
 
-          <button
-            class="log-poll-btn"
-            onclick={() => jumpEditor(false)}
-            title={t("jumpToTop")}
-            in:fade={{ duration: 180, easing: cubicOut }}
-            out:fade={{ duration: 140, easing: cubicOut }}
-          >
-            <IMaterialSymbolsVerticalAlignTop />
-          </button>
+            <button
+              class="log-poll-btn"
+              onclick={() => jumpEditor(false)}
+              title={t("jumpToTop")}
+              in:fade={{ duration: 180, easing: cubicOut }}
+              out:fade={{ duration: 140, easing: cubicOut }}
+            >
+              <IMaterialSymbolsVerticalAlignTop />
+            </button>
 
-          <button
-            class="log-poll-btn"
-            onclick={() => jumpEditor(true)}
-            title={t("jumpToBottom")}
-            in:fade={{ duration: 180, easing: cubicOut }}
-            out:fade={{ duration: 140, easing: cubicOut }}
-          >
-            <IMaterialSymbolsVerticalAlignBottom />
-          </button>
+            <button
+              class="log-poll-btn"
+              onclick={() => jumpEditor(true)}
+              title={t("jumpToBottom")}
+              in:fade={{ duration: 180, easing: cubicOut }}
+              out:fade={{ duration: 140, easing: cubicOut }}
+            >
+              <IMaterialSymbolsVerticalAlignBottom />
+            </button>
+          </div>
         {/if}
+      </div>
 
+      <div class="header-end">
         <button
           type="button"
           class="arrow-toggle-btn"
@@ -3391,52 +3909,55 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
   <!-- Logs -->
   <section class="m3-card">
-    <div class="header-row">
-      <div class="title-group">
-        <IMaterialSymbolsTerminal class="mi-icon" />
-        <div class="section-title">{t("logs")}</div>
+    <div class="header-row header-split" use:headerSplit>
+      <div class="header-main">
+        <div class="title-group">
+          <IMaterialSymbolsTerminal class="mi-icon" />
+          <div class="section-title">{t("logs")}</div>
+        </div>
+        {#if isLogsOpen}
+          <div class="logs-controls">
+            <button
+              class="log-poll-btn"
+              class:active={isLogsSearchOpen}
+              onclick={() => {
+                isLogsSearchOpen = !isLogsSearchOpen;
+                if (!isLogsSearchOpen) logsSearchQuery = "";
+              }}
+              title={t("searchLogs")}
+              in:fade={{ duration: 180, easing: cubicOut }}
+              out:fade={{ duration: 140, easing: cubicOut }}
+            >
+              <IMaterialSymbolsSearch />
+            </button>
+
+            <button
+              class="log-poll-btn {isLogsPolling ? 'polling' : ''}"
+              onclick={() => {
+                if (isLogsPolling) {
+                  stopPollingLogs();
+                } else {
+                  startPollingLogs();
+                }
+              }}
+              aria-label={isLogsPolling
+                ? t("pauseLogPolling")
+                : t("startLogPolling")}
+              title={isLogsPolling ? t("pause") : t("play")}
+              in:fade={{ duration: 180, easing: cubicOut }}
+              out:fade={{ duration: 140, easing: cubicOut }}
+            >
+              {#if isLogsPolling}
+                <IMaterialSymbolsPause />
+              {:else}
+                <IMaterialSymbolsPlayArrow />
+              {/if}
+            </button>
+          </div>
+        {/if}
       </div>
 
-      <div class="logs-controls">
-        {#if isLogsOpen}
-          <button
-            class="log-poll-btn"
-            class:active={isLogsSearchOpen}
-            onclick={() => {
-              isLogsSearchOpen = !isLogsSearchOpen;
-              if (!isLogsSearchOpen) logsSearchQuery = "";
-            }}
-            title={t("searchLogs")}
-            in:fade={{ duration: 180, easing: cubicOut }}
-            out:fade={{ duration: 140, easing: cubicOut }}
-          >
-            <IMaterialSymbolsSearch />
-          </button>
-
-          <button
-            class="log-poll-btn {isLogsPolling ? 'polling' : ''}"
-            onclick={() => {
-              if (isLogsPolling) {
-                stopPollingLogs();
-              } else {
-                startPollingLogs();
-              }
-            }}
-            aria-label={isLogsPolling
-              ? t("pauseLogPolling")
-              : t("startLogPolling")}
-            title={isLogsPolling ? t("pause") : t("play")}
-            in:fade={{ duration: 180, easing: cubicOut }}
-            out:fade={{ duration: 140, easing: cubicOut }}
-          >
-            {#if isLogsPolling}
-              <IMaterialSymbolsPause />
-            {:else}
-              <IMaterialSymbolsPlayArrow />
-            {/if}
-          </button>
-        {/if}
-
+      <div class="header-end">
         <!-- Segmented Control Button -->
         <div class="log-type-selector">
           <button
@@ -3463,7 +3984,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
       <div
         id="logs-area"
         class="collapsible-box"
-        transition:slide={{ duration: 300, easing: cubicOut }}
+        transition:slideNoFade={{ duration: 300, easing: cubicOut }}
       >
         {#if isLogsSearchOpen}
           <div
@@ -3587,6 +4108,33 @@ SPDX-License-Identifier: GPL-3.0-or-later
       </div>
     {/if}
   </section>
+
+  <!-- Backup & Restore -->
+  <section class="m3-card" class:disabled-section={isSectionDisabled}>
+    <div class="header-row section-divider">
+      <div class="title-group">
+        <IMaterialSymbolsFileExport class="mi-icon" />
+        <div class="section-title">{t("backupRestore")}</div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button
+        onclick={() => openExportBrowser()}
+        disabled={isTransferringConfig || isSectionDisabled}
+        class="m3-btn btn-primary m3-btn-centered"
+      >
+        <span>{t("export")}</span>
+      </button>
+      <button
+        onclick={() => openImportBrowser()}
+        disabled={isTransferringConfig || isSectionDisabled}
+        class="m3-btn btn-primary m3-btn-centered"
+      >
+        <span>{t("import")}</span>
+      </button>
+    </div>
+  </section>
   <a
     href="https://github.com/Infiniti151/acc-with-webui"
     class="github-footer-banner"
@@ -3639,7 +4187,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 />
 
 <DropdownModal
-  isOpen={showSwitchModal}
+  isOpen={showSwitchModal && availableSwitches.length > 0}
   title={t("selectWorkingSwitch")}
   options={availableSwitches}
   bind:selectedValue={currentSwitch}
@@ -3647,6 +4195,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
   onSelect={handleSelectSwitch}
   onClose={() => (showSwitchModal = false)}
 />
+
+<ProcessInfoModal
+  bind:isOpen={showProcessInfo}
+  pid={daemonPid}
+  onClose={() => (showProcessInfo = false)}
+/>
+
+<DirectoryBrowserModal {browser} />
 
 <Toast />
 
