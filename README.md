@@ -16,7 +16,7 @@
 >
 
 > [!warning]
-> **Compatibility:** This WebUI was developed and tested on [crDroid](https://crdroid.net/) v12.13 with [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next) v3.4.0. [WebUI X: Portable](https://github.com/MMRLApp/WebUI-X-Portable) v608 was tested using the KernelSU Next platform. While it is expected to work with official KernelSU, APatch, and most KernelSU-based derivatives, compatibility with these platforms has not been formally verified. Compatibility with Magisk through *WebUI X: Portable* has also not been tested.
+> **Compatibility:** This WebUI was developed and tested on [crDroid](https://crdroid.net/) v12.14 with [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next) v3.4.0. [WebUI X: Portable](https://github.com/MMRLApp/WebUI-X-Portable) v660 was tested using the KernelSU Next platform. While it is expected to work with official KernelSU, APatch, and most KernelSU-based derivatives, compatibility with these platforms has not been formally verified. Compatibility with Magisk through *WebUI X: Portable* has also not been tested.
 >
 
 > [!note]
@@ -1232,18 +1232,18 @@ Refer back to [terminal commands](#terminal-commands) for details.
   <table>
     <tr>
       <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/1.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/1.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/stats.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/stats.png" height="300">
         </a>
       </td>
       <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/2.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/2.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/thresholds.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/thresholds.png" height="300">
         </a>
       </td>
       <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/8.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/8.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/reset-stats.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/reset-stats.png" height="300">
         </a>
       </td>
     </tr>
@@ -1252,38 +1252,50 @@ Refer back to [terminal commands](#terminal-commands) for details.
         <em>Battery Stats &amp; Daemon Control</em>
       </td>
       <td align="center">
-        <em>Charging Thresholds &amp; Reset Battery Stats</em>
+        <em>Charging &amp; Temperature Thresholds</em>
       </td>
+      <td align="center">
+        <em>Reset Battery Stats</em>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" width="33%">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/idle-mode.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/idle-mode.png" height="300">
+        </a>
+      </td>
+      <td align="center" width="33%">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/charging-switch.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/charging-switch.png" height="300">
+        </a>
+      </td>
+      <td align="center" width="33%">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/config.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/config.png" height="300">
+        </a>
+      </td>
+    </tr>
+    <tr>
       <td align="center">
         <em>Idle Mode</em>
       </td>
-    </tr>
-    <tr>
-      <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/9.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/9.png" height="300">
-        </a>
-      </td>
-      <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/3.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/3.png" height="300">
-        </a>
-      </td>
-      <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/4.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/4.png" height="300">
-        </a>
-      </td>
-    </tr>
-    <tr>
       <td align="center">
         <em>Charging Switch</em>
       </td>
       <td align="center">
         <em>Config File Editor</em>
       </td>
-      <td align="center">
-        <em>Logs Viewer</em>
+    </tr>
+    <tr>
+      <td align="center" colspan="3">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/logs.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/logs.png" height="300">
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" colspan="3">
+        <em>Logs Viewer and Backup &amp; Restore</em>
       </td>
     </tr>
   </table>
@@ -1297,8 +1309,8 @@ Refer back to [terminal commands](#terminal-commands) for details.
   <table>
     <tr>
       <td align="center" colspan="2">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/5.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/5.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/actions.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/action.png" height="300">
         </a>
       </td>
     </tr>
@@ -1309,13 +1321,13 @@ Refer back to [terminal commands](#terminal-commands) for details.
     </tr>
     <tr>
       <td align="center">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/6.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/6.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/accd-started.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/accd-started.png" height="300">
         </a>
       </td>
       <td align="center">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/7.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/7.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/accd-stopped.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/accd-stopped.png" height="300">
         </a>
       </td>
     </tr>
