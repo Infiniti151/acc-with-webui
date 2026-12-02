@@ -31,7 +31,7 @@
         "testAll": "Проверить",
         "no": "Нет",
         "yes": "Да",
-        "capacityThresholds": "",
+        "capacityThresholds": "Пороги заряда",
         "temperatureThresholds": "Пороги температуры",
         "resumeAt": "Возобновить",
         "pauseAt": "Приостановить",
