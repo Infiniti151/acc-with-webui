@@ -2660,6 +2660,7 @@ mark.search-highlight.current {
 .editor-backdrop,
 .editor-textarea,
 .log-box,
+.browser-path code,
 .version-tag {
     font-family: "JetBrains Mono", "SF Mono", "Roboto Mono", monospace;
 }
