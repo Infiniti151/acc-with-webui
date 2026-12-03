@@ -17,6 +17,7 @@ WebUI 🎛️ ->
 - Fixed `Apply Manual` staying enabled after the switch was already applied, and a switch typed with a trailing -- and no space not being locked.
 - Fixed layout issues with long translations: toolbars, selectors and toggles no longer overflow their cards.
 - Fixed a brief dark flash when opening the `Logs` viewer.
+- Fixed `Logs` export sometimes failing due to low `exec` timeout.
 - Fixed daemon process detection and cgroup assignment to target only the main daemon process, reducing the time required to start or restart the daemon via the Action button/WebUI.
 - Fixed delayed UI updates during daemon start/stop operations.
 - Fixed premature daemon status badge color flashing on daemon status change.

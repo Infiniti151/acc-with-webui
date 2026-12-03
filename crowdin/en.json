@@ -146,6 +146,7 @@
         "logsCleared": "Logs cleared.",
         "exportedTo": "Exported to {path}",
         "exportFailed": "Export failed (no archive created)",
+        "exportTimedOut": "Export timed out. Check {path} again shortly.",
         "errorExportingLogs": "Error exporting logs",
         "backupRestore": "Backup & Restore",
         "import": "Import",

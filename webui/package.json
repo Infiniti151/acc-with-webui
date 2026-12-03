@@ -19,7 +19,7 @@
     "devDependencies": {
         "@iconify-json/material-symbols": "^1.2.101",
         "@sveltejs/vite-plugin-svelte": "^7.3.2",
-        "svelte": "^5.59.2",
+        "svelte": "^5.60.0",
         "terser": "^5.51.4",
         "unplugin-auto-import": "^21.1.0",
         "unplugin-icons": "^24.0.0",

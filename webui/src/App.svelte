@@ -11,8 +11,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
   import { t, getLocale, setLocale, getAvailableLocales } from "./i18n.js";
   import { exec } from "./utils/exec.js";
   import { yieldToUI, headerSplit } from "./utils/ui.js";
+  import { DirectoryBrowser, shellQuote } from "./utils/browser.svelte.js";
   import {
+    ACC_RUNTIME_DIR,
     EXPORT_FLAG,
+    EXPORT_DIR,
     CONFIG_PATH,
     DEFAULT_CONFIG_PATH,
     PROP_PATH,
@@ -24,7 +27,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     CONFIG_IMPORT_TMP,
     LOGS_PERSISTENT_GLOB,
     LOGS_VOLATILE_GLOB,
-  } from "./utils/paths.js";
+  } from "./config/paths.js";
   import { toast } from "./stores/toast.svelte.js";
   import { banner } from "./stores/banner.svelte.js";
   import Toast from "./components/Toast.svelte";
@@ -33,7 +36,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
   import IdleAppsModal from "./components/IdleAppsModal.svelte";
   import ProcessInfoModal from "./components/ProcessInfoModal.svelte";
   import DirectoryBrowserModal from "./components/DirectoryBrowserModal.svelte";
-  import { DirectoryBrowser, shellQuote } from "./utils/browser.svelte.js";
 
   // =========================
   // Global
@@ -150,7 +152,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     fi
     echo $p
     printf '\\x1E'
-    f=/dev/.vr25/acc/.testingsw
+    f=${ACC_RUNTIME_DIR}/.testingsw
     if [ -f $f ] && [ $(( $(date +%s) - $(stat -c %Y $f 2>/dev/null || echo 0) )) -lt 600 ]; then echo 1; else echo 0; fi
     printf '\\x1E'
     cat ${CONFIG_PATH} 2>/dev/null
@@ -1421,10 +1423,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
     # Fallbacks matching the real command lines (from your ps output)
     pkill -9 -f '/[a]cc/acc .* (-t|--test)( |$)' 2>/dev/null
-    pkill -9 -f '[t]ee -a /sdcard/Download/acc-t_output' 2>/dev/null
+    pkill -9 -f '[t]ee -a ${EXPORT_DIR}/acc-t_output' 2>/dev/null
 
     # What ACC's exit trap would normally do
-    rm -f /dev/.vr25/acc/.testingsw
+    rm -f ${ACC_RUNTIME_DIR}/.testingsw
     rm -f ${TEST_LOG} ${TEST_HB}
   `);
   }
@@ -2292,7 +2294,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
   async function clearLogs() {
     const res = await exec(`
-    for f in /dev/.vr25/acc/*.log; do
+    for f in ${ACC_RUNTIME_DIR}/*.log; do
       if [ -f "$f" ]; then
         echo "TRUNCATE: $f"
         : > "$f"
@@ -2320,7 +2322,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
       );
 
       let attempts = 0;
-      const maxAttempts = 60;
+      let finished = false;
+      const maxAttempts = 90;
 
       while (attempts < maxAttempts) {
         await new Promise((resolve) => setTimeout(resolve, 500));
@@ -2331,6 +2334,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
         );
 
         if (checkFlag.stdout === "done") {
+          finished = true;
           break;
         }
       }
@@ -2338,7 +2342,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
       await exec(`rm -f ${EXPORT_FLAG}`);
 
       const checkFile = await exec(
-        "find /storage/emulated/0/Download /sdcard/Download -name 'acc-logs*' -mmin -2 2>/dev/null | head -n 1",
+        `find ${EXPORT_DIR} -name 'acc-logs*' -mmin -2 2>/dev/null | head -n 1`,
       );
 
       const archive_path = checkFile.stdout || "";
@@ -2346,9 +2350,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
       if (archive_path) {
         toast.success(t("exportedTo", { path: archive_path }));
       } else {
-        toast.error(t("exportFailed"));
+        console.error(
+          `Log export failed: no acc-logs archive found in ${EXPORT_DIR} (${finished ? "export finished" : "timed out"} after ${attempts * 0.5}s)`,
+        );
+        toast.error(
+          t(finished ? "exportFailed" : "exportTimedOut", { path: EXPORT_DIR }),
+        );
       }
     } catch (e) {
+      console.error("Error exporting logs:", e);
       toast.error(t("errorExportingLogs"));
     } finally {
       isExportingLogs = false;
@@ -2771,8 +2781,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
             font-family="system-ui, sans-serif"
             font-size="72"
             font-weight="800"
-            letter-spacing="-1.5">{t("webUiName")}</text
+            letter-spacing="-1.5"
           >
+            {t("webUiName")}
+          </text>
           <text
             x="0"
             y="125"
@@ -2780,8 +2792,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
             font-family="system-ui, sans-serif"
             font-size="32"
             font-weight="600"
-            opacity="0.95">{t("advancedChargingController")}</text
+            opacity="0.95"
           >
+            {t("advancedChargingController")}
+          </text>
         </g>
 
         <!-- Battery Widget Group -->
@@ -2886,8 +2900,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
         font-size="30"
         font-weight="300"
         opacity="0.85"
-        text-anchor="middle">{systemInfoLine}</text
+        text-anchor="middle"
       >
+        {systemInfoLine}
+      </text>
     </svg>
   </div>
 
@@ -2902,8 +2918,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
     </div>
     <div class="m3-card" style="margin-bottom:0;">
       <div class="card-header">
-        <span class="card-title">{t("temperature")}</span
-        ><IMaterialSymbolsThermostat class="mi-icon" />
+        <span class="card-title">
+          {t("temperature")}
+        </span><IMaterialSymbolsThermostat class="mi-icon" />
       </div>
       <div id="bat-temp" class="card-value">{temperature}</div>
     </div>
@@ -2946,8 +2963,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
             <span
               class="status-label"
               in:fade={{ duration: 220, easing: cubicOut }}
-              >{daemonTagLabel}</span
             >
+              {daemonTagLabel}
+            </span>
           {/key}
         </button>
         <span
@@ -2958,8 +2976,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
           {#key daemonStatus}
             <span
               class="status-label"
-              in:fade={{ duration: 220, easing: cubicOut }}>{daemonStatus}</span
+              in:fade={{ duration: 220, easing: cubicOut }}
             >
+              {daemonStatus}
+            </span>
           {/key}
         </span>
       </div>
@@ -2971,22 +2991,25 @@ SPDX-License-Identifier: GPL-3.0-or-later
         onclick={() => controlDaemon("start")}
         class="m3-btn btn-primary"
         disabled={isDaemonBusy || isSectionDisabled || isRunning}
-        >{t("start")}</button
       >
+        {t("start")}
+      </button>
       <button
         id="btn-stop"
         onclick={() => controlDaemon("stop")}
         class="m3-btn btn-danger"
         disabled={isDaemonBusy || isSectionDisabled || !isRunning}
-        >{t("stop")}</button
       >
+        {t("stop")}
+      </button>
       <button
         id="btn-banner-restart"
         onclick={() => controlDaemon("restart")}
         class="m3-btn btn-restart-action"
         disabled={isDaemonBusy || isSectionDisabled || !isRunning}
-        >{t("restart")}</button
       >
+        {t("restart")}
+      </button>
     </div>
   </section>
 
@@ -3521,9 +3544,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
           </button>
         </div>
         <div class="idle-apps-value">
-          <span class="idle-apps-count"
-            >{t("idleAppsCount", { count: idleApps.length })}</span
-          >
+          <span class="idle-apps-count">
+            {t("idleAppsCount", { count: idleApps.length })}
+          </span>
           <IMaterialSymbolsChevronRight class="mi-icon" />
         </div>
       </div>
