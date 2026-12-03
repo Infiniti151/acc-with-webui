@@ -1252,7 +1252,7 @@ Refer back to [terminal commands](#terminal-commands) for details.
         <em>Battery Stats &amp; Daemon Control</em>
       </td>
       <td align="center">
-        <em>Charging &amp; Temperature Thresholds</em>
+        <em>Capacity &amp; Temperature Thresholds</em>
       </td>
       <td align="center">
         <em>Reset Battery Stats</em>
