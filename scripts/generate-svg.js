@@ -102,12 +102,12 @@ async function main() {
             return a.name.localeCompare(b.name);
         });
 
-    const overallProgress = Math.round(
-        languages.reduce(
-            (sum, language) => sum + language.progress,
-            0,
-        ) / languages.length,
-    );
+    const overallProgress = languages.length
+        ? Math.round(
+            languages.reduce((sum, language) => sum + language.progress, 0) /
+            languages.length,
+        )
+        : 0;
 
     // Read README.md to find the previous overall progress percentage from the badge URL
     const readme = fs.readFileSync(README, "utf8");
@@ -117,8 +117,8 @@ async function main() {
         prevOverallProgress = Number(match[1]);
     }
 
-    // Only proceed if overall progress has increased
-    if (overallProgress <= prevOverallProgress) {
+    // Exit early if the overall progress hasn't changed
+    if (overallProgress === prevOverallProgress) {
         console.log(`No new translations (Overall: ${overallProgress}%).`);
         return;
     }
@@ -219,7 +219,7 @@ text {
         `?style=for-the-badge&logo=crowdin`;
 
     success(
-        `Generated overall translation progress badge (${overallProgress}%)`,
+        `Generated overall translation progress badge (${prevOverallProgress}% → ${overallProgress}%)`,
     );
 
     const replacement = [
