@@ -50,17 +50,17 @@ text {
 <rect
   x="260"
   y="63"
-  width="360"
+  width="313.2"
   height="20"
   rx="10"
-  fill="#3fb950" />
+  fill="#58a6ff" />
 
 <text
   x="635"
   y="80"
   fill="#bfc9d4"
   font-size="15">
-  100%
+  87%
 </text>
 
 <text
@@ -74,17 +74,17 @@ text {
 <rect
   x="260"
   y="109"
-  width="360"
+  width="313.2"
   height="20"
   rx="10"
-  fill="#3fb950" />
+  fill="#58a6ff" />
 
 <text
   x="635"
   y="126"
   fill="#bfc9d4"
   font-size="15">
-  100%
+  87%
 </text>
 
 <text
@@ -98,17 +98,17 @@ text {
 <rect
   x="260"
   y="155"
-  width="360"
+  width="313.2"
   height="20"
   rx="10"
-  fill="#3fb950" />
+  fill="#58a6ff" />
 
 <text
   x="635"
   y="172"
   fill="#bfc9d4"
   font-size="15">
-  100%
+  87%
 </text>
 
 <text
@@ -122,7 +122,7 @@ text {
 <rect
   x="260"
   y="201"
-  width="273.6"
+  width="248.39999999999998"
   height="20"
   rx="10"
   fill="#58a6ff" />
@@ -132,7 +132,7 @@ text {
   y="218"
   fill="#bfc9d4"
   font-size="15">
-  76%
+  69%
 </text>
 
 <text
@@ -146,7 +146,7 @@ text {
 <rect
   x="260"
   y="247"
-  width="54"
+  width="46.800000000000004"
   height="20"
   rx="10"
   fill="#f85149" />
@@ -156,7 +156,7 @@ text {
   y="264"
   fill="#bfc9d4"
   font-size="15">
-  15%
+  13%
 </text>
 
 <text
@@ -170,7 +170,7 @@ text {
 <rect
   x="260"
   y="293"
-  width="54"
+  width="46.800000000000004"
   height="20"
   rx="10"
   fill="#f85149" />
@@ -180,7 +180,7 @@ text {
   y="310"
   fill="#bfc9d4"
   font-size="15">
-  15%
+  13%
 </text>
 
 <text
@@ -194,7 +194,7 @@ text {
 <rect
   x="260"
   y="339"
-  width="54"
+  width="46.800000000000004"
   height="20"
   rx="10"
   fill="#f85149" />
@@ -204,7 +204,7 @@ text {
   y="356"
   fill="#bfc9d4"
   font-size="15">
-  15%
+  13%
 </text>
 
 <text
@@ -218,7 +218,7 @@ text {
 <rect
   x="260"
   y="385"
-  width="54"
+  width="46.800000000000004"
   height="20"
   rx="10"
   fill="#f85149" />
@@ -228,7 +228,7 @@ text {
   y="402"
   fill="#bfc9d4"
   font-size="15">
-  15%
+  13%
 </text>
 
 <text
@@ -242,7 +242,7 @@ text {
 <rect
   x="260"
   y="431"
-  width="54"
+  width="46.800000000000004"
   height="20"
   rx="10"
   fill="#f85149" />
@@ -252,7 +252,7 @@ text {
   y="448"
   fill="#bfc9d4"
   font-size="15">
-  15%
+  13%
 </text>
 
 </svg>
