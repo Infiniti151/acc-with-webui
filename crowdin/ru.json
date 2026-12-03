@@ -146,6 +146,7 @@
         "logsCleared": "Журналы очищены.",
         "exportedTo": "Экспортировано в {path}",
         "exportFailed": "Не удалось экспортировать (архив не создан)",
+        "exportTimedOut": "",
         "errorExportingLogs": "Ошибка при экспорте журналов",
         "backupRestore": "Резервное копирование и восстановление",
         "import": "Импорт",
