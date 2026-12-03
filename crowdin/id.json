@@ -146,6 +146,7 @@
         "logsCleared": "",
         "exportedTo": "",
         "exportFailed": "",
+        "exportTimedOut": "",
         "errorExportingLogs": "",
         "backupRestore": "",
         "import": "",

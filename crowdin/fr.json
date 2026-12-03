@@ -146,6 +146,7 @@
         "logsCleared": "Journaux effacés.",
         "exportedTo": "Exporté dans {path}",
         "exportFailed": "Échec de l'export (aucune archive créée)",
+        "exportTimedOut": "",
         "errorExportingLogs": "Erreur lors de l'export des journaux",
         "backupRestore": "Sauvegarde et restauration",
         "import": "Importer",
