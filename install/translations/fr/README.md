@@ -4,7 +4,7 @@
 > [WebUI](#webui) et le [bouton d'action](#action-button) sont les seuls ajouts de cette version dérivée. Aucun code backend n'a été modifié. Pourquoi ne pas simplement utiliser l'application AccA ? Parce que je ne souhaite pas installer une application séparée pour contrôler un module. De plus, son développement est abandonné depuis 2022. Elle a été créée avant l'apparition des WebUI des gestionnaires root, qui sont désormais la norme pour les interfaces graphiques des modules. Veuillez ouvrir ici uniquement les problèmes concernant la WebUI. Tous les problèmes concernant ACC doivent être signalés sur le dépôt en amont. Ce projet est basé sur la branche dev d'ACC afin de bénéficier des dernières mises à jour d'ACC.
 
 > [!warning]
-> **Compatibilité :** Cette WebUI a été développée et testée sur [crDroid](https://crdroid.net/) v12.13 avec [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next) v3.4.0. [WebUI X: Portable](https://github.com/MMRLApp/WebUI-X-Portable) v608 a été testé avec la plateforme KernelSU Next. Bien qu'elle soit censée fonctionner avec KernelSU officiel, APatch et la plupart des dérivés basés sur KernelSU, la compatibilité avec ces plateformes n'a pas été officiellement vérifiée. La compatibilité avec Magisk via *WebUI X: Portable* n'a pas non plus été testée.
+> **Compatibilité :** Cette WebUI a été développée et testée sur [crDroid](https://crdroid.net/) v12.14 avec [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next) v3.4.0. [WebUI X: Portable](https://github.com/MMRLApp/WebUI-X-Portable) v660 a été testé avec la plateforme KernelSU Next. Bien qu'elle soit censée fonctionner avec KernelSU officiel, APatch et la plupart des dérivés basés sur KernelSU, la compatibilité avec ces plateformes n'a pas été officiellement vérifiée. La compatibilité avec Magisk via *WebUI X: Portable* n'a pas non plus été testée.
 
 > [!note]
 > Les traductions sont synchronisées en continu avec Crowdin, mais les langues ne sont intégrées au module qu'une fois que toutes les chaînes ont été traduites.
@@ -1106,18 +1106,18 @@ This information is in the [default configuration](#default-configuration) secti
   <table>
     <tr>
       <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/1.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/1.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/stats.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/stats.png" height="300">
         </a>
       </td>
       <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/2.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/2.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/thresholds.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/thresholds.png" height="300">
         </a>
       </td>
       <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/8.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/8.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/reset-stats.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/reset-stats.png" height="300">
         </a>
       </td>
     </tr>
@@ -1126,38 +1126,50 @@ This information is in the [default configuration](#default-configuration) secti
         <em>Battery Stats &amp; Daemon Control</em>
       </td>
       <td align="center">
-        <em>Charging Thresholds &amp; Reset Battery Stats</em>
+        <em>Capacity &amp; Temperature Thresholds</em>
       </td>
+      <td align="center">
+        <em>Reset Battery Stats</em>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" width="33%">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/idle-mode.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/idle-mode.png" height="300">
+        </a>
+      </td>
+      <td align="center" width="33%">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/charging-switch.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/charging-switch.png" height="300">
+        </a>
+      </td>
+      <td align="center" width="33%">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/config.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/config.png" height="300">
+        </a>
+      </td>
+    </tr>
+    <tr>
       <td align="center">
         <em>Idle Mode</em>
       </td>
-    </tr>
-    <tr>
-      <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/9.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/9.png" height="300">
-        </a>
-      </td>
-      <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/3.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/3.png" height="300">
-        </a>
-      </td>
-      <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/4.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/4.png" height="300">
-        </a>
-      </td>
-    </tr>
-    <tr>
       <td align="center">
         <em>Charging Switch</em>
       </td>
       <td align="center">
         <em>Config File Editor</em>
       </td>
-      <td align="center">
-        <em>Logs Viewer</em>
+    </tr>
+    <tr>
+      <td align="center" colspan="3">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/logs.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/logs.png" height="300">
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" colspan="3">
+        <em>Logs Viewer and Backup &amp; Restore</em>
       </td>
     </tr>
   </table>
@@ -1171,8 +1183,8 @@ This information is in the [default configuration](#default-configuration) secti
   <table>
     <tr>
       <td align="center" colspan="2">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/5.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/5.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/action.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/action.png" height="300">
         </a>
       </td>
     </tr>
@@ -1183,13 +1195,13 @@ This information is in the [default configuration](#default-configuration) secti
     </tr>
     <tr>
       <td align="center">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/6.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/6.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/accd-started.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/accd-started.png" height="300">
         </a>
       </td>
       <td align="center">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/7.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/7.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/accd-stopped.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/accd-stopped.png" height="300">
         </a>
       </td>
     </tr>
