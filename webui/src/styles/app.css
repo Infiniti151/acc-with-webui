@@ -189,6 +189,10 @@ button:focus,
     gap: 8px;
 }
 
+.title-group .mi-icon {
+    flex: none;
+}
+
 .notification-content {
     gap: 12px;
 }

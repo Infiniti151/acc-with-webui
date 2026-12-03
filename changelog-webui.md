@@ -15,7 +15,7 @@ WebUI 🎛️ ->
 - Fixed the `Manual Override` description to accurately explain that manual switches are locked and when ACC falls back to automatic detection.
 - Fixed switch names in the `Working Switches` dropdown breaking mid-word.
 - Fixed `Apply Manual` staying enabled after the switch was already applied, and a switch typed with a trailing -- and no space not being locked.
-- Fixed layout issues with long translations: toolbars, selectors and toggles no longer overflow their cards.
+- Fixed layout issues with long translations: toolbars, selectors and toggles no longer overflow their cards, and section header icons no longer shrink when a title wraps.
 - Fixed a brief dark flash when opening the `Logs` viewer.
 - Fixed `Logs` export sometimes failing due to low `exec` timeout.
 - Fixed daemon process detection and cgroup assignment to target only the main daemon process, reducing the time required to start or restart the daemon via the Action button/WebUI.
