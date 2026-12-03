@@ -67,13 +67,15 @@ function readJson(file) {
 }
 
 function writeIfChanged(file, content) {
-    if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === content) {
-        return false;
+    const fileExists = fs.existsSync(file);
+
+    if (fileExists && fs.readFileSync(file, 'utf8') === content) {
+        return null;
     }
 
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, content, 'utf8');
-    return true;
+    return fileExists ? 'updated' : 'created';
 }
 
 // -----------------------------------------------------------------------------
@@ -174,20 +176,6 @@ function syncNamespace(localeCode, namespace, existing, english) {
     return synchronized;
 }
 
-function logSyncedLocales(locales) {
-    if (locales.length === 0) {
-        return;
-    }
-
-    console.log(
-        `\n${colors.cyan}${colors.bold}Crowdin Sync${colors.reset}`
-    );
-
-    for (const locale of locales) {
-        console.log(`  ${colors.green}✓${colors.reset} ${locale}`);
-    }
-}
-
 function logIncompleteLocales(translations, english) {
     const belowWebui = [];
     const belowShell = [];
@@ -231,11 +219,13 @@ function logIncompleteLocales(translations, english) {
     }
 }
 
-function syncLocaleFiles(translations, english) {
+// Normalize every locale against English in memory only. The files in
+// crowdin/ belong to the Crowdin sync and are never rewritten here.
+function normalizeLocales(translations, english) {
     const namespaces = ['webui', 'shell'];
-    const updates = [];
+    const normalized = new Map();
 
-    // Validate and prepare all locale updates before writing anything.
+    // Validate everything before touching the shared map.
     for (const [localeCode, data] of translations) {
         if (localeCode === 'en') {
             continue;
@@ -252,30 +242,12 @@ function syncLocaleFiles(translations, english) {
             );
         }
 
-        updates.push({
-            localeCode,
-            file: path.join(CROWDIN_DIR, `${localeCode}.json`),
-            content: `${JSON.stringify(synced, null, 2)}\n`,
-            synced,
-        });
+        normalized.set(localeCode, synced);
     }
 
-    // Write synchronized files and update in-memory locale data.
-    let updated = 0;
-    const synchronizedLocales = [];
-
-    for (const { localeCode, file, content, synced } of updates) {
+    for (const [localeCode, synced] of normalized) {
         translations.set(localeCode, synced);
-
-        if (writeIfChanged(file, content)) {
-            updated++;
-            synchronizedLocales.push(localeCode);
-        }
     }
-
-    logSyncedLocales(synchronizedLocales);
-
-    return updated;
 }
 
 // -----------------------------------------------------------------------------
@@ -541,7 +513,7 @@ function updateShellStrings(file, strings, allKeys) {
 
     // Don't create an empty shell translation file.
     if (!fileExists && missingAssignments.length === 0) {
-        return false;
+        return null;
     }
 
     return writeIfChanged(file, content);
@@ -581,14 +553,14 @@ function generateLocale(localeCode, data, english) {
         NON_TRANSLATABLE_WEBUI_KEYS
     );
 
-    let webuiUpdated = false;
+    let webuiStatus = null;
 
     if (localeCode === 'en' || ratio >= MIN_WEBUI_COMPLETION) {
         // Drop untranslated keys
         const output = Object.fromEntries(
             Object.entries(webui).filter(([, v]) => v.trim() !== '')
         );
-        webuiUpdated = writeIfChanged(
+        webuiStatus = writeIfChanged(
             webuiFile,
             `${JSON.stringify(output, null, 2)}\n`
         );
@@ -611,17 +583,17 @@ function generateLocale(localeCode, data, english) {
         ? 1
         : completionRatio(shell, english.shell);
 
-    let shellUpdated = false;
+    let shellStatus = null;
 
     if (shellRatio >= MIN_SHELL_COMPLETION) {
-        shellUpdated = updateShellStrings(
+        shellStatus = updateShellStrings(
             shellFile,
             shell,
             Object.keys(english.shell)
         );
     }
 
-    return { localeCode, webuiUpdated, shellUpdated };
+    return { localeCode, webuiStatus, shellStatus };
 }
 
 // -----------------------------------------------------------------------------
@@ -634,8 +606,8 @@ function main() {
 
     validateEnglish(english);
 
-    // Always synchronize Crowdin locales before generating translations.
-    const crowdinUpdated = syncLocaleFiles(translations, english);
+    // Normalize locales in memory before generating translations.
+    normalizeLocales(translations, english);
 
     // Report incomplete translations grouped by namespace.
     logIncompleteLocales(translations, english);
@@ -646,16 +618,11 @@ function main() {
         results.push(generateLocale(localeCode, data, english));
     }
 
-    const webuiLocales = results
-        .filter(result => result.webuiUpdated)
-        .map(result => result.localeCode);
+    const webuiLocales = results.filter(result => result.webuiStatus !== null);
+    const shellLocales = results.filter(result => result.shellStatus !== null);
 
-    const shellLocales = results
-        .filter(result => result.shellUpdated)
-        .map(result => result.localeCode);
-
-    const webuiUpdated = webuiLocales.length;
-    const shellUpdated = shellLocales.length;
+    const webuiChanged = webuiLocales.length;
+    const shellChanged = shellLocales.length;
 
     // Print grouped generation output.
     if (webuiLocales.length > 0) {
@@ -663,8 +630,9 @@ function main() {
             `\n${colors.yellow}${colors.bold}WebUI Locales${colors.reset}`
         );
 
-        for (const locale of webuiLocales) {
-            console.log(`  ${colors.green}✓${colors.reset} ${locale}`);
+        for (const { localeCode, webuiStatus } of webuiLocales) {
+            const icon = webuiStatus === 'created' ? '🟢' : '🔵';
+            console.log(`  ${icon} ${localeCode}`);
         }
     }
 
@@ -673,8 +641,9 @@ function main() {
             `\n${colors.yellow}${colors.bold}Shell Locales${colors.reset}`
         );
 
-        for (const locale of shellLocales) {
-            console.log(`  ${colors.green}✓${colors.reset} ${locale}`);
+        for (const { localeCode, shellStatus } of shellLocales) {
+            const icon = shellStatus === 'created' ? '🟢' : '🔵';
+            console.log(`  ${icon} ${localeCode}`);
         }
     }
 
@@ -682,9 +651,8 @@ function main() {
     console.log(
         `\n${colors.green}${colors.bold}✓ Translation generation complete!${colors.reset}\n` +
         `${colors.dim}Updated:${colors.reset}\n` +
-        `  ${colors.cyan}${crowdinUpdated}${colors.reset} Crowdin locale file(s)\n` +
-        `  ${colors.cyan}${webuiUpdated}${colors.reset} WebUI file(s)\n` +
-        `  ${colors.cyan}${shellUpdated}${colors.reset} Shell file(s)\n`
+        `  ${colors.cyan}${webuiChanged}${colors.reset} WebUI file(s)\n` +
+        `  ${colors.cyan}${shellChanged}${colors.reset} Shell file(s)\n`
     );
 }
 
