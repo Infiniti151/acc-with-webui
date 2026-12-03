@@ -1,20 +1,28 @@
-### v1.6.0 (10600) - 2026-11-05
+### v1.7.0 (10700) - 2026-12-03
 `ACC: dev-2025-06-06`
 
 WebUI 🎛️ ->
-- Added language switcher to the WebUI banner.
-- Added animated gradient glow to the WebUI banner border to indicate active charging.
-- Added system information line to the WebUI banner displaying the root solution, Android version, and kernel version.
-- Added automatic daemon restart on configuration reset.
-- Added dynamic `accd` description system with real-time status and charging thresholds (@LegacyFreeman).
-- Added multi-language localization support (de-DE, fr-FR, pt-PT, ru-RU, tr-TR, zh-CN, zh-TW) (@LegacyFreeman). *Only Russian currently has a complete WebUI translation; the other languages currently include shell translations only. WebUI translations can be contributed through [Crowdin](https://crowdin.com/project/acc-with-webui).*
-- Centralized WebUI and Shell (action button, module description, and installation) translations in Crowdin as the single source of truth.
-- Added documentation language switcher and corrected header layout in `README.md` (@LegacyFreeman).
-- Fixed `module.prop` initialization and prevented infinite loops during background state updates (@LegacyFreeman).
-- Fixed WebUI components (`App.svelte`, `Toast.svelte`, `DropdownModal.svelte`, `banner.svelte.js`) and build workflow integration (@LegacyFreeman).
-- Fixed unwanted long-press highlighting of dropdown items in *WebUI X: Portable (WXP)* while preserving selected item styling.
-- Fixed unwanted text selection on the WebUI banner title and subtitle.
-- Fixed `Test All` card not autoscrolling correctly upon opening.
-- Fixed visual synchronization for `Charging Thresholds`, `Idle Mode`, and `Reset Battery Stats` so they update instantly on configuration reset.
+- Added `Temperature Thresholds` section to control charging as per battery temps.
+- Added `Backup & Restore` section to export and import custom configs.
+- Added indicators for 🟢 `resume_temp`, 🟡 `max_temp` (pause), and 🔴 `shutdown_temp` in module description.
+- Added a PID badge in `Daemon` to show the PID of the `accd` process.
+- Added a `Process Info Modal` that shows details of the `accd` process. It opens on clicking the PID badge.
+- Added per-section reset buttons that restore only that section's defaults.
+- Added Ukrainian translations.
+- Added French translations.
+- `Idle Apps` list now uses the new `pm` package API (`kernelsu` v3.3.0), with a fallback to the older API on root managers that don't support it yet.
+- Renamed `Charging Thresholds` to `Capacity Thresholds` to remove ambiguity.
+- Fixed the `Manual Override` description to accurately explain that manual switches are locked and when ACC falls back to automatic detection.
+- Fixed switch names in the `Working Switches` dropdown breaking mid-word.
+- Fixed `Apply Manual` staying enabled after the switch was already applied, and a switch typed with a trailing -- and no space not being locked.
+- Fixed layout issues with long translations: toolbars, selectors and toggles no longer overflow their cards, and section header icons no longer shrink when a title wraps.
+- Fixed a brief dark flash when opening the `Logs` viewer.
+- Fixed `Logs` export sometimes failing due to low `exec` timeout.
+- Fixed daemon process detection and cgroup assignment to target only the main daemon process, reducing the time required to start or restart the daemon via the Action button/WebUI.
+- Fixed delayed UI updates during daemon start/stop operations.
+- Fixed premature daemon status badge color flashing on daemon status change.
+- Fixed premature `Daemon` buttons re-enabling on daemon status change.
+- Fixed unwanted long-press highlighting of `Idle Apps Modal` items in *WebUI X: Portable (WXP)* while preserving selected item styling.
+- Reduced module zip size by 31% through the exclusion of unused README files.
 - Updated npm dependencies.
 

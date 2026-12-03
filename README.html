@@ -9,14 +9,17 @@
 
 <h1>Advanced Charging Controller (ACC) with WebUI</h1>
 
-<p><a href="https://github.com/Infiniti151/acc-with-webui/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/Infiniti151/acc-with-webui/build.yml?branch=dev&amp;style=for-the-badge&amp;logo=github-actions&amp;logoColor=white&amp;label=Build" alt="Build" title="" /></a> <a href="https://github.com/Infiniti151/acc-with-webui/releases"><img src="https://img.shields.io/github/v/release/Infiniti151/acc-with-webui?style=for-the-badge&amp;logo=github&amp;logoColor=white&amp;label=Release" alt="Latest Release" title="" /></a> <a href="https://github.com/Infiniti151/acc-with-webui/blob/dev/webui/package.json"><img src="https://img.shields.io/badge/Svelte-5.57.3-orange?style=for-the-badge&amp;logo=svelte&amp;logoColor=white" alt="Svelte" title="" /></a> <a href="https://github.com/Infiniti151/acc-with-webui/blob/dev/License.md"><img src="https://img.shields.io/github/license/Infiniti151/acc-with-webui?style=for-the-badge&amp;logo=spdx&amp;logoColor=white&amp;color=yellow&amp;label=License" alt="License" title="" /></a> <a href="https://github.com/Infiniti151/acc-with-webui/releases"><img src="https://img.shields.io/github/downloads/Infiniti151/acc-with-webui/total?style=for-the-badge&amp;color=purple&amp;label=Downloads&amp;logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xOSA5aC00VjNIN3Y2SDNMMTIgMTlsOS05ek01IDE4djJoMTR2LTJINXoiLz48L3N2Zz4=" alt="Downloads" title="" /></a> <a href="https://crowdin.com/project/acc-with-webui"><img src="https://img.shields.io/badge/Crowdin-Translate-cyan?style=for-the-badge&amp;logo=crowdin" alt="Crowdin" title="" /></a></p>
+<p><a href="https://github.com/Infiniti151/acc-with-webui/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/Infiniti151/acc-with-webui/build.yml?branch=dev&amp;style=for-the-badge&amp;logo=github-actions&amp;logoColor=white&amp;label=Build" alt="Build" title="" /></a> <a href="https://github.com/Infiniti151/acc-with-webui/releases"><img src="https://img.shields.io/github/v/release/Infiniti151/acc-with-webui?style=for-the-badge&amp;logo=github&amp;logoColor=white&amp;label=Release" alt="Latest Release" title="" /></a> <a href="https://github.com/Infiniti151/acc-with-webui/blob/dev/webui/package.json"><img src="https://img.shields.io/badge/Svelte-5.60.0-orange?style=for-the-badge&amp;logo=svelte&amp;logoColor=white" alt="Svelte" title="" /></a> <a href="https://github.com/Infiniti151/acc-with-webui/blob/dev/License.md"><img src="https://img.shields.io/github/license/Infiniti151/acc-with-webui?style=for-the-badge&amp;logo=spdx&amp;logoColor=white&amp;color=yellow&amp;label=License" alt="License" title="" /></a> <a href="https://github.com/Infiniti151/acc-with-webui/releases"><img src="https://img.shields.io/github/downloads/Infiniti151/acc-with-webui/total?style=for-the-badge&amp;color=purple&amp;label=Downloads&amp;logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xOSA5aC00VjNIN3Y2SDNMMTIgMTlsOS05ek01IDE4djJoMTR2LTJINXoiLz48L3N2Zz4=" alt="Downloads" title="" /></a> <a href="https://crowdin.com/project/acc-with-webui"><img src="https://img.shields.io/badge/Crowdin-Translate-cyan?style=for-the-badge&amp;logo=crowdin" alt="Crowdin" title="" /></a></p>
 
 <blockquote>
   <p>[!important]
 <a href="#webui">WebUI</a> and <a href="#action-button">Action button</a> are the only additions in this fork. No backend code has been changed. Why not just use the AccA app? Coz I don't want to install a separate app to control a module. Also, it has been abandoned since 2022. It was built before the advent of root manager WebUIs and WebUIs are the standard now for module GUIs. Only open issues regarding WebUI here. All issues regarding ACC must be opened upstream. This is based on ACC dev branch in order to get the latest ACC updates.</p>
 
 <p>[!warning]
-<strong>Compatibility:</strong> This WebUI was developed and tested on <a href="https://crdroid.net/">crDroid</a> v12.13 with <a href="https://github.com/KernelSU-Next/KernelSU-Next">KernelSU Next</a> v3.4.0. <a href="https://github.com/MMRLApp/WebUI-X-Portable">WebUI X: Portable</a> v608 was tested using the KernelSU Next platform. While it is expected to work with official KernelSU, APatch, and most KernelSU-based derivatives, compatibility with these platforms has not been formally verified. Compatibility with Magisk through <em>WebUI X: Portable</em> has also not been tested.</p>
+<strong>Compatibility:</strong> This WebUI was developed and tested on <a href="https://crdroid.net/">crDroid</a> v12.14 with <a href="https://github.com/KernelSU-Next/KernelSU-Next">KernelSU Next</a> v3.4.0. <a href="https://github.com/MMRLApp/WebUI-X-Portable">WebUI X: Portable</a> v660 was tested using the KernelSU Next platform. While it is expected to work with official KernelSU, APatch, and most KernelSU-based derivatives, compatibility with these platforms has not been formally verified. Compatibility with Magisk through <em>WebUI X: Portable</em> has also not been tested.</p>
+
+<p>[!note]
+Translations are synchronized continuously to Crowdin. A language is included in the module once most of its strings are translated (75% for the WebUI, 50% for the terminal/installer). Any strings not yet translated are shown in English until they are.</p>
 </blockquote>
 
 <hr />
@@ -213,23 +216,25 @@ The initialization script is <code>/data/adb/vr25/acc/service.sh</code>.</p>
 <ul>
 <li>git, wget, or curl (pick one)</li>
 <li>zip</li>
+<li>Node.js 22.12.0+ (Node.js 26 LTS strongly recommended)</li>
 </ul>
 
 <h3>Build Tarballs and Flashable Zips</h3>
 
 <ol>
 <li><p>Download and extract the source code: <code>git clone https://github.com/Infiniti151/acc-with-webui.git</code>
-or <code>wget  https://github.com/Infiniti151/acc-with-webui/archive/master.tar.gz -O - | tar -xz</code>
-or <code>curl -L#  https://github.com/Infiniti151/acc-with-webui/archive/master.tar.gz | tar -xz</code></p></li>
+or <code>wget https://github.com/Infiniti151/acc-with-webui/archive/refs/heads/dev.tar.gz -O - | tar -xz</code>
+or <code>curl -L# https://github.com/Infiniti151/acc-with-webui/archive/refs/heads/dev.tar.gz | tar -xz</code></p></li>
 <li><p><code>cd acc*</code></p></li>
-<li><p><code>sh build.sh</code> (or double-click <code>build.bat</code> on Windows 10+, if you have Windows subsystem for Linux (with zip) installed)</p></li>
+<li><p><code>sh ./build.sh</code> (or double-click <code>build.bat</code> on Windows 10+, if you have Windows subsystem for Linux (with zip) installed)</p></li>
+<li><p><code>sh ./build.sh -i|--install [k] [adb device]</code> (for optionally pushing the built zip via ADB and installing with apd/ksud/magisk. k is for KaiOS. Specify the ADB device only if multiple devices are connected)</p></li>
 </ol>
 
 <h4>Notes</h4>
 
 <ul>
 <li><p><code>build.sh</code> automatically sets/corrects <code>id=*</code> in <code>*.sh</code> and <code>update-binary</code> files.
-To skip generating archives, run the build script with a random argument (e.g. <code>sh build.sh h</code>).</p></li>
+To skip generating archives, run the build script with an unrecognized argument (e.g., <code>./build.sh h</code> or <code>sh ./build.sh h</code>).</p></li>
 <li><p>To update the local source code, run <code>git pull --force</code> or re-download it (with <code>wget</code>/<code>curl</code>) as described above.</p></li>
 </ul>
 
@@ -1536,18 +1541,18 @@ Refer back to <a href="#terminal-commands">terminal commands</a> for details.</p
   <table>
     <tr>
       <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/1.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/1.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/stats.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/stats.png" height="300">
         </a>
       </td>
       <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/2.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/2.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/thresholds.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/thresholds.png" height="300">
         </a>
       </td>
       <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/8.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/8.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/reset-stats.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/reset-stats.png" height="300">
         </a>
       </td>
     </tr>
@@ -1556,38 +1561,50 @@ Refer back to <a href="#terminal-commands">terminal commands</a> for details.</p
         <em>Battery Stats &amp; Daemon Control</em>
       </td>
       <td align="center">
-        <em>Charging Thresholds &amp; Reset Battery Stats</em>
+        <em>Capacity &amp; Temperature Thresholds</em>
       </td>
+      <td align="center">
+        <em>Reset Battery Stats</em>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" width="33%">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/idle-mode.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/idle-mode.png" height="300">
+        </a>
+      </td>
+      <td align="center" width="33%">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/charging-switch.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/charging-switch.png" height="300">
+        </a>
+      </td>
+      <td align="center" width="33%">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/config.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/config.png" height="300">
+        </a>
+      </td>
+    </tr>
+    <tr>
       <td align="center">
         <em>Idle Mode</em>
       </td>
-    </tr>
-    <tr>
-      <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/9.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/9.png" height="300">
-        </a>
-      </td>
-      <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/3.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/3.png" height="300">
-        </a>
-      </td>
-      <td align="center" width="33%">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/4.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/4.png" height="300">
-        </a>
-      </td>
-    </tr>
-    <tr>
       <td align="center">
         <em>Charging Switch</em>
       </td>
       <td align="center">
         <em>Config File Editor</em>
       </td>
-      <td align="center">
-        <em>Logs Viewer</em>
+    </tr>
+    <tr>
+      <td align="center" colspan="3">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/logs.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/logs.png" height="300">
+        </a>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" colspan="3">
+        <em>Logs Viewer and Backup &amp; Restore</em>
       </td>
     </tr>
   </table>
@@ -1601,8 +1618,8 @@ Refer back to <a href="#terminal-commands">terminal commands</a> for details.</p
   <table>
     <tr>
       <td align="center" colspan="2">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/5.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/5.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/actions.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/action.png" height="300">
         </a>
       </td>
     </tr>
@@ -1613,13 +1630,13 @@ Refer back to <a href="#terminal-commands">terminal commands</a> for details.</p
     </tr>
     <tr>
       <td align="center">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/6.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/6.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/accd-started.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/accd-started.png" height="300">
         </a>
       </td>
       <td align="center">
-        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/7.png">
-          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/7.png" height="300">
+        <a href="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/accd-stopped.png">
+          <img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/images/accd-stopped.png" height="300">
         </a>
       </td>
     </tr>
@@ -1641,19 +1658,13 @@ Refer back to <a href="#terminal-commands">terminal commands</a> for details.</p
 These translations are not for backend ACC CLI.</p>
 </blockquote>
 
-<p><a href="https://crowdin.com/project/acc-with-webui"><img src="https://badges.crowdin.net/acc-with-webui/localized.svg" alt="Crowdin" title="" /></a></p>
+<!-- LOCALIZATION_PROGRESS_START -->
 
-<p><strong>Language progress</strong></p>
+<p><a href="https://crowdin.com/project/acc-with-webui"><img src="https://img.shields.io/badge/Localized-50%25-blue?style=for-the-badge&amp;logo=crowdin" alt="Crowdin" title="" /></a></p>
 
-<p><a href="https://crowdin.com/project/acc-with-webui"><img src="https://img.shields.io/badge/dynamic/json?color=blue&amp;label=German&amp;style=flat&amp;logo=crowdin&amp;query=%24.progress.0.data.translationProgress&amp;url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17964331-943657.json" alt="German" title="" /></a>
-<a href="https://crowdin.com/project/acc-with-webui"><img src="https://img.shields.io/badge/dynamic/json?color=blue&amp;label=French&amp;style=flat&amp;logo=crowdin&amp;query=%24.progress.1.data.translationProgress&amp;url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17964331-943657.json" alt="French" title="" /></a>
-<a href="https://crowdin.com/project/acc-with-webui"><img src="https://img.shields.io/badge/dynamic/json?color=blue&amp;label=Indonesian&amp;style=flat&amp;logo=crowdin&amp;query=%24.progress.2.data.translationProgress&amp;url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17964331-943657.json" alt="Indonesian" title="" /></a>
-<a href="https://crowdin.com/project/acc-with-webui"><img src="https://img.shields.io/badge/dynamic/json?color=blue&amp;label=Portuguese%20(Portugal" alt="Portuguese (Portugal)" title="" />&amp;style=flat&amp;logo=crowdin&amp;query=%24.progress.3.data.translationProgress&amp;url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17964331-943657.json)</a></p>
+<p><img src="https://raw.githubusercontent.com/Infiniti151/acc-with-webui/refs/heads/dev/images/localization-progress.svg" alt="Language Progress" title="" /></p>
 
-<p><a href="https://crowdin.com/project/acc-with-webui"><img src="https://img.shields.io/badge/dynamic/json?color=blue&amp;label=Russian&amp;style=flat&amp;logo=crowdin&amp;query=%24.progress.4.data.translationProgress&amp;url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17964331-943657.json" alt="Russian" title="" /></a>
-<a href="https://crowdin.com/project/acc-with-webui"><img src="https://img.shields.io/badge/dynamic/json?color=blue&amp;label=Turkish&amp;style=flat&amp;logo=crowdin&amp;query=%24.progress.5.data.translationProgress&amp;url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17964331-943657.json" alt="Turkish" title="" /></a>
-<a href="https://crowdin.com/project/acc-with-webui"><img src="https://img.shields.io/badge/dynamic/json?color=blue&amp;label=Chinese%20(Simplified" alt="Chinese (Simplified)" title="" />&amp;style=flat&amp;logo=crowdin&amp;query=%24.progress.6.data.translationProgress&amp;url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17964331-943657.json)</a>
-<a href="https://crowdin.com/project/acc-with-webui"><img src="https://img.shields.io/badge/dynamic/json?color=blue&amp;label=Chinese%20(Traditional" alt="Chinese (Traditional)" title="" />&amp;style=flat&amp;logo=crowdin&amp;query=%24.progress.7.data.translationProgress&amp;url=https%3A%2F%2Fbadges.awesome-crowdin.com%2Fstats-17964331-943657.json)</a></p>
+<!-- LOCALIZATION_PROGRESS_END -->
 
 <p><a href="https://crowdin.com/project/acc-with-webui">Help translate ACC on Crowdin</a></p>
 
