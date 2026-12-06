@@ -3,6 +3,8 @@ SPDX-FileCopyrightText: 2026 Infiniti151
 SPDX-License-Identifier: GPL-3.0-or-later
 **/
 
+import { BROWSER_ROOT } from "../config/paths.js";
+
 /**
  * Single-quotes a value for safe use in a shell command, whatever characters
  * it contains (spaces, quotes, $, ...).
@@ -17,18 +19,18 @@ export const shellQuote = (value) =>
  * Minimal folder/file navigator: browse, pick a folder or pick a file.
  *
  *   const browser = new DirectoryBrowser(exec);
- *   browser.open("/storage/emulated/0", {
+ *   browser.open(BROWSER_ROOT, {
  *     mode: "dir" | "file",
  *     filterExtensions: [".txt"],   // file mode only
- *     rootPath: "/storage/emulated/0", // can't navigate above this
+ *     rootPath: BROWSER_ROOT,       // can't navigate above this
  *     title, confirmLabel,
  *     onSelect: (path) => {},
  *   });
  */
 export class DirectoryBrowser {
     isOpen = $state(false);
-    currentPath = $state("/storage/emulated/0");
-    rootPath = $state("/storage/emulated/0");
+    currentPath = $state(BROWSER_ROOT);
+    rootPath = $state(BROWSER_ROOT);
     dirs = $state([]);
     files = $state([]);
     selectedFile = $state("");
@@ -47,7 +49,7 @@ export class DirectoryBrowser {
     }
 
     async open(startPath, options = {}) {
-        this.rootPath = options.rootPath || startPath || "/storage/emulated/0";
+        this.rootPath = options.rootPath || startPath || BROWSER_ROOT;
         this.mode = options.mode || "dir";
         this.title = options.title || "";
         this.confirmLabel = options.confirmLabel || "";
