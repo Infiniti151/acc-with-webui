@@ -632,6 +632,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
       isLogsOpen,
       activeLogType,
       logsContent,
+      logSnapshots,
       isLogsPolling,
       isLogsSearchOpen,
       logsSearchQuery,
@@ -2175,6 +2176,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   let isLogsOpen = $state(load("isLogsOpen", false));
   let activeLogType = $state(load("activeLogType", ""));
   let logsContent = $state(load("logsContent", t("loadingLogs")));
+  let logSnapshots = $state(load("logSnapshots", {}));
   let isLogsPolling = $state(load("isLogsPolling", false));
   let isLogsSearchOpen = $state(load("isLogsSearchOpen", false));
   let logsSearchQuery = $state(load("logsSearchQuery", ""));
@@ -2206,9 +2208,18 @@ SPDX-License-Identifier: GPL-3.0-or-later
     return n > 0 ? `${logsMatchIndex + 1}/${n}` : t("noMatches");
   });
 
+  const logPath = (type) =>
+    type === "volatile" ? LOGS_VOLATILE_GLOB : LOGS_PERSISTENT_GLOB;
+
+  async function readLogs(type) {
+    const res = await exec(`tail -n 50 ${logPath(type)} 2>/dev/null`);
+    return res.stdout || t("empty");
+  }
+
   async function switchLogs(type) {
     if (isLogsOpen && activeLogType === type) {
       isLogsOpen = false;
+      logSnapshots = {};
       isLogsSearchOpen = false;
       logsSearchQuery = "";
       stopPollingLogs();
@@ -2220,13 +2231,17 @@ SPDX-License-Identifier: GPL-3.0-or-later
     if (type !== activeLogType) logsMatchIndex = 0;
     activeLogType = type;
     isLogsOpen = true;
-    logsContent = t("loadingLogs");
 
-    const path =
-      type === "volatile" ? LOGS_VOLATILE_GLOB : LOGS_PERSISTENT_GLOB;
-
-    const res = await exec(`tail -n 50 ${path} 2>/dev/null`);
-    logsContent = res.stdout || t("empty");
+    if (wasLogsOpen && !isLogsPolling) {
+      // Paused: show the frozen snapshot, never the live file
+      if (logSnapshots[type] === undefined) {
+        logSnapshots[type] = await readLogs(type); // e.g. after a page reload
+      }
+      logsContent = logSnapshots[type];
+    } else {
+      logsContent = t("loadingLogs");
+      logsContent = await readLogs(type);
+    }
 
     if (!wasLogsOpen) {
       startPollingLogs();
@@ -2247,17 +2262,21 @@ SPDX-License-Identifier: GPL-3.0-or-later
   function startPollingLogs() {
     stopPollingLogs();
     isLogsPolling = true;
+    logSnapshots = {};
 
     async function poll() {
       if (!isLogsOpen || !isLogsPolling) return;
 
-      const path =
-        activeLogType === "volatile"
-          ? LOGS_VOLATILE_GLOB
-          : LOGS_PERSISTENT_GLOB;
+      const type = activeLogType;
+      const newContent = await readLogs(type);
 
-      const res = await exec(`tail -n 50 ${path} 2>/dev/null`);
-      const newContent = res.stdout || t("empty");
+      // Pause or tab switch happened while the read was in flight: drop it
+      if (!isLogsPolling || type !== activeLogType) {
+        if (isLogsOpen && isLogsPolling) {
+          logPollInterval = setTimeout(poll, 2000);
+        }
+        return;
+      }
 
       if (newContent !== logsContent) {
         const isNearBottom = logContainer
@@ -2292,13 +2311,17 @@ SPDX-License-Identifier: GPL-3.0-or-later
     }
   }
 
+  async function pauseLogs() {
+    stopPollingLogs();
+    const other = activeLogType === "volatile" ? "persistent" : "volatile";
+    logSnapshots = { [activeLogType]: logsContent };
+    logSnapshots[other] = await readLogs(other);
+  }
+
   async function clearLogs() {
     const res = await exec(`
-    for f in ${ACC_RUNTIME_DIR}/*.log; do
-      if [ -f "$f" ]; then
-        echo "TRUNCATE: $f"
-        : > "$f"
-      fi
+    for f in ${LOGS_VOLATILE_GLOB}; do
+      [ -f "$f" ] && : > "$f"
     done
   `);
 
@@ -2306,7 +2329,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
       console.error("Failed to clear logs:", res.stderr);
     }
 
-    logsContent = t("logsCleared");
+    const out = await exec(`tail -n 50 ${LOGS_VOLATILE_GLOB} 2>/dev/null`);
+    logsContent = out.stdout || t("logsCleared");
+    if (!isLogsPolling) logSnapshots.volatile = logsContent;
   }
 
   async function exportLogs() {
@@ -3958,7 +3983,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
               class="log-poll-btn {isLogsPolling ? 'polling' : ''}"
               onclick={() => {
                 if (isLogsPolling) {
-                  stopPollingLogs();
+                  pauseLogs();
                 } else {
                   startPollingLogs();
                 }
