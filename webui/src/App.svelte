@@ -10,7 +10,23 @@ SPDX-License-Identifier: GPL-3.0-or-later
   import { version, acc_version } from "../package.json";
   import { t, getLocale, setLocale, getAvailableLocales } from "./i18n.js";
   import { exec } from "./utils/exec.js";
-  import { yieldToUI, headerSplit } from "./utils/ui.js";
+  import {
+    yieldToUI,
+    headerSplit,
+    slideNoFade,
+    smoothWidth,
+    resizable,
+    scrollToMatch,
+    stepSearchMatch,
+    scrollCardIntoView,
+    scrollToEdge,
+    restoreContainerScroll,
+    createDebouncedScrollHandler,
+    setupComplementaryColors,
+    findMatches,
+    getHighlightedConfig,
+    getHighlightedLogs,
+  } from "./utils/ui.js";
   import { DirectoryBrowser, shellQuote } from "./utils/browser.svelte.js";
   import {
     ACC_RUNTIME_DIR,
@@ -191,16 +207,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
     SCROLL_KEYS.forEach((key) => localStorage.removeItem(key));
   }
 
-  const SLIDE_PROPS = [
-    "height",
-    "padding-top",
-    "padding-bottom",
-    "margin-top",
-    "margin-bottom",
-    "border-top-width",
-    "border-bottom-width",
-  ];
-
   // Background Polling Timer
   let statusPollInterval = null;
 
@@ -214,67 +220,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
   function startTestAllFromBanner() {
     if (testAllState === "done") testAllState = "idle"; // a finished run has to be reset first
     handleTestAll();
-  }
-
-  function slideNoFade(node, { duration = 300, easing = cubicOut } = {}) {
-    const s = getComputedStyle(node);
-    const sizes = SLIDE_PROPS.map((p) => [
-      p,
-      parseFloat(s.getPropertyValue(p)) || 0,
-    ]);
-
-    return {
-      duration,
-      easing,
-      css: (t) =>
-        "overflow: hidden;" +
-        sizes.map(([p, v]) => `${p}: ${t * v}px`).join(";"),
-    };
-  }
-
-  // Animates an element's width when its content changes.
-  function smoothWidth(node, _dep, { duration = 300 } = {}) {
-    let prev = node.getBoundingClientRect().width;
-    let anim = null;
-
-    return {
-      // runs after the DOM has already been updated with the new content
-      update() {
-        const reduce = window.matchMedia(
-          "(prefers-reduced-motion: reduce)",
-        ).matches;
-        // if a previous animation is still running, continue from where it is
-        const from = anim ? node.getBoundingClientRect().width : prev;
-        anim?.cancel();
-        const to = node.getBoundingClientRect().width;
-        prev = to;
-        if (reduce || Math.abs(from - to) < 0.5) return;
-
-        const a = node.animate([{ width: `${from}px` }, { width: `${to}px` }], {
-          duration,
-          easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-        });
-        anim = a;
-        a.onfinish = a.oncancel = () => {
-          if (anim === a) anim = null;
-        };
-      },
-      destroy() {
-        anim?.cancel();
-      },
-    };
-  }
-
-  function scrollToMatch(view, index) {
-    const mark = view?.querySelectorAll("mark.search-highlight")[index];
-    if (!mark) return;
-
-    const viewRect = view.getBoundingClientRect();
-    const markRect = mark.getBoundingClientRect();
-
-    // Center the active mark in the view
-    view.scrollTop +=
-      markRect.top - viewRect.top - viewRect.height / 2 + markRect.height / 2;
   }
 
   async function updateStatus() {
@@ -536,72 +481,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
     localStorage.setItem(TIMESTAMP_KEY, Date.now().toString());
   }
 
-  function createDebouncedScrollHandler(storageKey) {
-    let timeout;
-    return function (e) {
-      clearTimeout(timeout);
-      timeout = setTimeout(() => {
-        const el = e.target;
-        const maxScroll = el.scrollHeight - el.clientHeight;
-        if (maxScroll <= 0) return;
-
-        const ratio = el.scrollTop / maxScroll;
-        localStorage.setItem(storageKey, ratio.toString());
-      }, 150);
-    };
-  }
-
-  function restoreContainerScroll(el, key) {
-    if (!el) return;
-    const saved = localStorage.getItem(key);
-    if (saved === null) return;
-
-    const ratio = parseFloat(saved);
-    el.style.scrollBehavior = "auto";
-
-    requestAnimationFrame(() => {
-      const maxScroll = el.scrollHeight - el.clientHeight;
-      if (maxScroll > 0) {
-        el.scrollTop = Math.round(ratio * maxScroll);
-      }
-      el.style.scrollBehavior = "";
-    });
-  }
-
-  function scrollCardIntoView(el) {
-    const card = el?.closest(".m3-card");
-    if (!card) return;
-
-    card.scrollIntoView({
-      behavior: "smooth",
-      block: "center",
-    });
-  }
-
-  function resizable(node, storageKey) {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) {
-      node.style.height = saved;
-    }
-
-    let timeout;
-    const observer = new ResizeObserver(() => {
-      clearTimeout(timeout);
-      timeout = setTimeout(() => {
-        if (node.style.height) {
-          localStorage.setItem(storageKey, node.style.height);
-        }
-      }, 200);
-    });
-    observer.observe(node);
-
-    return {
-      destroy() {
-        observer.disconnect();
-      },
-    };
-  }
-
   // --- State persistence ---
   $effect(() => {
     const persisted = {
@@ -732,121 +611,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
   let wavePath2 = $derived(
     `M 10 ${fluidY} Q 30 ${fluidY + 4}, 50 ${fluidY} T 90 ${fluidY} L 90 170 L 10 170 Z`,
   );
-
-  // Reusable single-color HSL Hue-Rotation engine
-  function getComplementaryHex(hex) {
-    let cleanHex = hex.trim().replace("#", "");
-    if (cleanHex.length === 3) {
-      cleanHex = cleanHex
-        .split("")
-        .map((c) => c + c)
-        .join("");
-    }
-
-    let r = parseInt(cleanHex.substring(0, 2), 16) / 255;
-    let g = parseInt(cleanHex.substring(2, 4), 16) / 255;
-    let b = parseInt(cleanHex.substring(4, 6), 16) / 255;
-
-    let max = Math.max(r, g, b),
-      min = Math.min(r, g, b);
-    let h,
-      s,
-      l = (max + min) / 2;
-
-    if (max === min) {
-      h = s = 0;
-    } else {
-      let d = max - min;
-      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-      switch (max) {
-        case r:
-          h = (g - b) / d + (g < b ? 6 : 0);
-          break;
-        case g:
-          h = (b - r) / d + 2;
-          break;
-        case b:
-          h = (r - g) / d + 4;
-          break;
-      }
-      h /= 6;
-    }
-
-    // Shift Hue by 180 degrees
-    h = (h + 0.5) % 1.0;
-
-    let q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-    let p = 2 * l - q;
-
-    const hue2rgb = (p, q, t) => {
-      if (t < 0) t += 1;
-      if (t > 1) t -= 1;
-      if (t < 1 / 6) return p + (q - p) * 6 * t;
-      if (t < 1 / 2) return q;
-      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-      return p;
-    };
-
-    let rFinal = Math.round(hue2rgb(p, q, h + 1 / 3) * 255);
-    let gFinal = Math.round(hue2rgb(p, q, h) * 255);
-    let bFinal = Math.round(hue2rgb(p, q, h - 1 / 3) * 255);
-
-    return `#${rFinal.toString(16).padStart(2, "0")}${gFinal.toString(16).padStart(2, "0")}${bFinal.toString(16).padStart(2, "0")}`.toUpperCase();
-  }
-
-  function setupComplementaryColors() {
-    const root = document.documentElement;
-    const computedStyles = window.getComputedStyle(root);
-
-    const targetColors = [
-      {
-        name: "primary",
-        variable: "--md-sys-color-primary",
-        defaultHex: "#FBC02D",
-      },
-      {
-        name: "secondary",
-        variable: "--md-sys-color-secondary",
-        defaultHex: "#AEB0B2",
-      },
-      {
-        name: "tertiary",
-        variable: "--md-sys-color-tertiary",
-        defaultHex: "#7D5260",
-      },
-      {
-        name: "on-primary",
-        variable: "--md-sys-color-on-primary",
-        defaultHex: "#000000",
-      },
-      {
-        name: "on-secondary",
-        variable: "--md-sys-color-on-secondary",
-        defaultHex: "#3A3005",
-      },
-      {
-        name: "on-tertiary",
-        variable: "--md-sys-color-on-tertiary",
-        defaultHex: "#441A0E",
-      },
-    ];
-
-    targetColors.forEach((color) => {
-      let activeColor = computedStyles.getPropertyValue(color.variable).trim();
-
-      if (
-        !activeColor ||
-        activeColor.startsWith("var") ||
-        !activeColor.startsWith("#")
-      ) {
-        activeColor = color.defaultHex;
-      }
-
-      const complementHex = getComplementaryHex(activeColor);
-
-      root.style.setProperty(`${color.variable}-complement`, complementHex);
-    });
-  }
 
   async function detectEnvironment() {
     currentEnv = t("checking");
@@ -1684,26 +1448,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
     const n = configMatches().length;
     return n > 0 ? `${configMatchIndex + 1}/${n}` : t("noMatches");
   });
-  let configMatches = $derived(() => {
-    if (!configSearchQuery || !configText) return [];
-    const regex = new RegExp(
-      configSearchQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-      "gi",
-    );
-    const results = [];
-    let match;
-    while ((match = regex.exec(configText)) !== null) {
-      results.push({ start: match.index, end: match.index + match[0].length });
-    }
-    return results;
-  });
+  let configMatches = $derived(() =>
+    findMatches(configText, configSearchQuery),
+  );
   let highlightedConfigContent = $derived(
-    getConfigHighlightedText(
-      configText,
-      configSearchQuery,
-      configMatches(),
-      configMatchIndex,
-    ),
+    getHighlightedConfig(configText, configMatches(), configMatchIndex),
   );
   let canUndo = $derived(
     configHistoryIndex > 0 || configText !== configHistory[configHistoryIndex],
@@ -1748,13 +1497,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
     clearTimeout(historyTimer);
     configHistory = [configText];
     configHistoryIndex = 0;
-  }
-
-  function jumpEditor(toBottom) {
-    editorScroller?.scrollTo({
-      top: toBottom ? editorScroller.scrollHeight : 0,
-      behavior: "smooth",
-    });
   }
 
   async function toggleEditor() {
@@ -2101,44 +1843,21 @@ SPDX-License-Identifier: GPL-3.0-or-later
     });
   }
 
-  function getConfigHighlightedText(text, query, matches, currentIndex) {
-    if (!text) return "";
-    const escapeHtml = (str) =>
-      str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    if (!query.trim()) return escapeHtml(text);
-
-    let result = "";
-    let lastIdx = 0;
-
-    matches.forEach((m, idx) => {
-      result += escapeHtml(text.substring(lastIdx, m.start));
-      const matchText = escapeHtml(text.substring(m.start, m.end));
-      const isCurrent = idx === currentIndex;
-      const className = isCurrent
-        ? "search-highlight current"
-        : "search-highlight";
-      result += `<mark class="${className}">${matchText}</mark>`;
-      lastIdx = m.end;
-    });
-
-    result += escapeHtml(text.substring(lastIdx));
-    return result;
-  }
-
   function navigateConfigSearch(direction) {
-    const matches = configMatches();
-    if (matches.length === 0 || !editorContainer || !editorScroller) return;
+    if (!editorContainer) return;
 
-    configMatchIndex =
-      (configMatchIndex + direction + matches.length) % matches.length;
-    const m = matches[configMatchIndex];
-
-    editorContainer.readOnly = true;
-    editorContainer.focus({ preventScroll: true });
-    // Collapse cursor to match start (avoids triggering native selection box)
-    editorContainer.setSelectionRange(m.start, m.start);
-
-    tick().then(() => scrollToMatch(editorScroller, configMatchIndex));
+    stepSearchMatch(direction, {
+      matches: configMatches(),
+      index: configMatchIndex,
+      view: editorScroller,
+      setIndex: (i) => (configMatchIndex = i),
+      onStep: (m) => {
+        editorContainer.readOnly = true;
+        editorContainer.focus({ preventScroll: true });
+        // Collapse cursor to match start (avoids triggering native selection box)
+        editorContainer.setSelectionRange(m.start, m.start);
+      },
+    });
   }
 
   async function syncConfigEditor() {
@@ -2189,19 +1908,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   let highlightedLogsContent = $derived(
     getHighlightedLogs(logsContent, logsSearchQuery, logsMatchIndex),
   );
-  let logsMatches = $derived(() => {
-    if (!logsSearchQuery || !logsContent) return [];
-    const regex = new RegExp(
-      logsSearchQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-      "gi",
-    );
-    const results = [];
-    let match;
-    while ((match = regex.exec(logsContent)) !== null) {
-      results.push({ start: match.index, end: match.index + match[0].length });
-    }
-    return results;
-  });
+  let logsMatches = $derived(() => findMatches(logsContent, logsSearchQuery));
   let logsCountLabel = $derived.by(() => {
     if (!logsSearchQuery || logsContent === t("loadingLogs")) return "";
     const n = logsMatches().length;
@@ -2390,54 +2097,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
     }
   }
 
-  function getHighlightedLogs(text, query, currentIndex = -1) {
-    if (!text) return "";
-    const escapeHtml = (str) =>
-      str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-    const lines = text.split("\n");
-    const trimmedQuery = query ? query.trim() : "";
-    const escapedQuery = trimmedQuery
-      ? trimmedQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-      : "";
-    const queryRegex = escapedQuery
-      ? new RegExp(`(${escapedQuery})`, "gi")
-      : null;
-
-    const current = Number(currentIndex);
-    let matchCounter = 0;
-
-    return lines
-      .map((line) => {
-        const isHeader = /^==> .+ <==$/.test(line);
-        let safeLine = escapeHtml(line);
-
-        if (queryRegex) {
-          safeLine = safeLine.replace(queryRegex, (m) => {
-            const cls =
-              matchCounter++ === current
-                ? "search-highlight current"
-                : "search-highlight";
-            return `<mark class="${cls}">${m}</mark>`;
-          });
-        }
-
-        if (isHeader) {
-          return `<span class="log-file-header">${safeLine}</span>`;
-        }
-        return safeLine;
-      })
-      .join("\n");
-  }
-
   function navigateLogsSearch(direction) {
-    const matches = logsMatches();
-    if (matches.length === 0 || !logContainer) return;
-
-    logsMatchIndex =
-      (logsMatchIndex + direction + matches.length) % matches.length;
-
-    tick().then(() => scrollToMatch(logContainer, logsMatchIndex));
+    stepSearchMatch(direction, {
+      matches: logsMatches(),
+      index: logsMatchIndex,
+      view: logContainer,
+      setIndex: (i) => (logsMatchIndex = i),
+    });
   }
 
   // Jump to the first match when the logs search query changes
@@ -3760,7 +3426,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
             <button
               class="log-poll-btn"
-              onclick={() => jumpEditor(false)}
+              onclick={() => scrollToEdge(editorScroller, false)}
               title={t("jumpToTop")}
               in:fade={{ duration: 180, easing: cubicOut }}
               out:fade={{ duration: 140, easing: cubicOut }}
@@ -3770,7 +3436,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
             <button
               class="log-poll-btn"
-              onclick={() => jumpEditor(true)}
+              onclick={() => scrollToEdge(editorScroller, true)}
               title={t("jumpToBottom")}
               in:fade={{ duration: 180, easing: cubicOut }}
               out:fade={{ duration: 140, easing: cubicOut }}
