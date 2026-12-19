@@ -118,6 +118,17 @@ jobs:
           echo "::error title=No changes committed::Working directory is clean. No changes found to commit."
           exit 1
 
+      - name: Point tag at the version bump commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_SHA: ${{ steps.create_commit.outputs.sha }}
+        run: |
+          gh api \
+            -X PATCH \
+            "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" \
+            -f sha="$RELEASE_SHA" \
+            -F force=true
+
       - name: Generate cryptographic attestations
         if: ${{ github.event_name == 'push' || inputs.create_release }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
