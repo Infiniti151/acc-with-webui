@@ -44,7 +44,7 @@ text {
   y="80"
   fill="#bfc9d4"
   font-size="15">
-  Ukrainian
+  French
 </text>
 
 <rect
@@ -68,23 +68,23 @@ text {
   y="126"
   fill="#bfc9d4"
   font-size="15">
-  French
+  Ukrainian
 </text>
 
 <rect
   x="260"
   y="109"
-  width="313.2"
+  width="360"
   height="20"
   rx="10"
-  fill="#58a6ff" />
+  fill="#3fb950" />
 
 <text
   x="635"
   y="126"
   fill="#bfc9d4"
   font-size="15">
-  87%
+  100%
 </text>
 
 <text
