@@ -7,6 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   import { tick } from "svelte";
   import { fly, fade } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
+  import { fromAction } from "svelte/attachments";
   import { pm, listPackages, getPackagesInfo } from "kernelsu";
   import { t } from "../i18n.js";
   import { yieldToUI } from "../utils/ui.js";
@@ -254,9 +255,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
         <!-- Search -->
         <div
-          class="search-input-wrapper"
-          class:expanded={searchExpanded}
-          class:disabled-section={iconsLoading}
+          class={[
+            "search-input-wrapper",
+            { expanded: searchExpanded, "disabled-section": iconsLoading },
+          ]}
         >
           <IMaterialSymbolsSearch class="mi-icon search-icon" />
 
@@ -285,7 +287,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
         </div>
 
         <!-- System Apps -->
-        <label class="sys-toggle-pill" class:disabled-section={iconsLoading}>
+        <label
+          class={["sys-toggle-pill", { "disabled-section": iconsLoading }]}
+        >
           <IMaterialSymbolsAndroid class="mi-icon" />
 
           <span class="btn-text">{t("systemApps")}</span>
@@ -303,11 +307,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
       <!-- Scrollable App List -->
       <div class="app-list-wrapper">
-        <div class="app-list" class:app-list-hidden={iconsLoading}>
+        <div class={["app-list", { "app-list-hidden": iconsLoading }]}>
           {#each displayedApps as app (app.pkg)}
             <label
-              class="app-item"
-              class:selected={selectedApps.includes(app.pkg)}
+              class={["app-item", { selected: selectedApps.includes(app.pkg) }]}
             >
               <div class="app-avatar">
                 <img
@@ -324,7 +327,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
               <div class="app-info">
                 <span class="app-name">{app.name}</span>
 
-                <div class="app-pkg-ticker" use:checkOverflow>
+                <div class="app-pkg-ticker" {@attach fromAction(checkOverflow)}>
                   <span class="app-pkg">{app.pkg}</span>
                 </div>
               </div>

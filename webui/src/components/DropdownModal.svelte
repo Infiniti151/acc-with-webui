@@ -65,8 +65,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
           {#each options as opt (opt.value)}
             <button
               type="button"
-              class="dropdown-item"
-              class:selected={selectedValue === opt.value}
+              class={[
+                "dropdown-item",
+                { selected: selectedValue === opt.value },
+              ]}
               onclick={() => {
                 onSelect(opt.value);
                 onClose();

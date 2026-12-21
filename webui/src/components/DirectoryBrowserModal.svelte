@@ -89,8 +89,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
           {#each browser.files as file (file)}
             <button
               type="button"
-              class="dropdown-item"
-              class:selected={browser.selectedFile === file}
+              class={[
+                "dropdown-item",
+                { selected: browser.selectedFile === file },
+              ]}
               onclick={() => browser.selectFile(file)}
             >
               <span class="browser-item-main">

@@ -19,7 +19,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
       : 16}px); transition: bottom 0.3s cubic-bezier(0.4, 0, 0.2, 1);"
     transition:fly={{ y: 100, duration: 300, easing: cubicOut }}
   >
-    <div class:confirm-content={toast.type === "confirm"} class="toast-content">
+    <div
+      class={["toast-content", { "confirm-content": toast.type === "confirm" }]}
+    >
       <div class="toast-message-row">
         {#if toast.icon}
           {@const CustomIcon = toast.icon}

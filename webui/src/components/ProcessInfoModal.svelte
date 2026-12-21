@@ -6,6 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 <script>
   import { fly, fade } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
+  import { fromAction } from "svelte/attachments";
   import { t } from "../i18n.js";
   import { exec } from "../utils/exec.js";
 
@@ -296,7 +297,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   >
     <div
       class="m3-modal process-info-modal"
-      use:smoothHeight
+      {@attach fromAction(smoothHeight)}
       transition:fly={{ y: 40, duration: 280, easing: cubicOut }}
       onclick={(e) => e.stopPropagation()}
       onkeydown={(e) => e.stopPropagation()}
@@ -307,7 +308,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
       <!-- Header -->
       <div class="modal-header">
         <div class="modal-title-group">
-          <IMaterialSymbolsInfo class="mi-icon" />
+          <IMaterialSymbolsMemory class="mi-icon" />
           <h3 class="modal-title">{t("processInfo")}</h3>
         </div>
         <button

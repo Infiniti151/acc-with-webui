@@ -36,8 +36,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   {#each items as b (b.id)}
     <div
       id="{b.id}-banner"
-      class="notification-banner"
-      class:pulse={b.pulse}
+      class={["notification-banner", { pulse: b.pulse }]}
       in:fly={{ y: 100, duration: 300, easing: cubicOut }}
       out:flyOut
       animate:flip={{ duration: 300, easing: cubicOut }}

@@ -23,9 +23,11 @@ restrictedPatterns=(
 # Find staged files matching restricted patterns.
 while IFS= read -r -d '' file; do
     [[ "$file" == "crowdin/en.json" ]] && continue
+    [[ "$file" == "webui/package-lock.json" && "${ALLOW_LOCKFILE:-}" == "1" ]] && continue
 
     for pattern in "${restrictedPatterns[@]}"; do
         if [[ "$file" =~ $pattern ]]; then
+            printf 'Unstaging restricted file: %s\n' "$file" >&2
             git restore --staged -- "$file"
             break
         fi

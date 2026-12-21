@@ -6,6 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 <script>
   import { onMount, tick, untrack } from "svelte";
   import { fly, slide, fade, scale } from "svelte/transition";
+  import { fromAction } from "svelte/attachments";
   import { cubicOut } from "svelte/easing";
   import { version, acc_version } from "../package.json";
   import { t, getLocale, setLocale, getAvailableLocales } from "./i18n.js";
@@ -2405,7 +2406,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   <div class="blob blob-3"></div>
 </div>
 <div class="main-layout-wrapper">
-  <div class="module-banner-wrap" class:charging-active={isCharging}>
+  <div class={["module-banner-wrap", { "charging-active": isCharging }]}>
     <button
       type="button"
       class="banner-lang-btn"
@@ -2643,12 +2644,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
       <div class="status-group">
         <button
           type="button"
-          class="version-tag pid-tag"
-          class:clickable={canOpenProcessInfo}
+          class={["version-tag", "pid-tag", { clickable: canOpenProcessInfo }]}
           aria-disabled={!canOpenProcessInfo}
           aria-label={canOpenProcessInfo ? t("processInfo") : undefined}
           onclick={openProcessInfo}
-          use:smoothWidth={daemonTagLabel}
+          {@attach fromAction(smoothWidth, () => daemonTagLabel)}
         >
           {#key daemonTagLabel}
             <span
@@ -2662,7 +2662,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
         <span
           id="bat-status"
           class={currentState}
-          use:smoothWidth={daemonStatus}
+          {@attach fromAction(smoothWidth, () => daemonStatus)}
         >
           {#key daemonStatus}
             <span
@@ -2746,7 +2746,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     </div>
 
     <!-- Switch Selector Dropdown Modal Trigger (Input Style) -->
-    <div class="setting-wrapper" class:disabled-section={isSectionDisabled}>
+    <div class={["setting-wrapper", { "disabled-section": isSectionDisabled }]}>
       <div class="setting-row input-row">
         <div class="label-group">
           <div class="label-text">{t("workingSwitches")}</div>
@@ -2794,7 +2794,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     </div>
 
     <!-- Manual Override Input -->
-    <div class="setting-wrapper" class:disabled-section={isSectionDisabled}>
+    <div class={["setting-wrapper", { "disabled-section": isSectionDisabled }]}>
       <div class="setting-row input-row">
         <div class="label-group">
           <div class="label-text">{t("manualOverride")}</div>
@@ -2829,7 +2829,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     </div>
 
     <!-- Force Off -->
-    <div class="setting-wrapper" class:disabled-section={isSectionDisabled}>
+    <div class={["setting-wrapper", { "disabled-section": isSectionDisabled }]}>
       <div class="setting-row">
         <div class="label-group">
           <div class="label-text">{t("forceOff")}</div>
@@ -2901,7 +2901,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
           class="log-box viewer-spacing"
           style="height: 250px;"
           bind:this={testAllContainer}
-          use:resizable={"acc_testall_height"}
+          {@attach fromAction(resizable, () => "acc_testall_height")}
         >
           {testAllLogs}
         </div>
@@ -2933,7 +2933,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   {/snippet}
 
   <!-- Charging Thresholds -->
-  <section class="m3-card" class:disabled-section={isSectionDisabled}>
+  <section class={["m3-card", { "disabled-section": isSectionDisabled }]}>
     <div class="header-row section-divider header-wrap">
       <div class="title-group">
         <IMaterialSymbolsBatteryChargingFull class="mi-icon" />
@@ -3011,7 +3011,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   </section>
 
   <!-- Temperature Thresholds -->
-  <section class="m3-card" class:disabled-section={isSectionDisabled}>
+  <section class={["m3-card", { "disabled-section": isSectionDisabled }]}>
     <div class="header-row section-divider header-wrap">
       <div class="title-group">
         <IMaterialSymbolsThermometerAlert class="mi-icon" />
@@ -3095,7 +3095,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   </section>
 
   <!-- Idle Mode -->
-  <section class="m3-card" class:disabled-section={isSectionDisabled}>
+  <section class={["m3-card", { "disabled-section": isSectionDisabled }]}>
     <div class="header-row section-divider header-wrap">
       <div class="title-group">
         <IMaterialSymbolsEnergySavingsLeaf class="mi-icon" />
@@ -3266,7 +3266,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   />
 
   <!-- Reset Battery Stats -->
-  <section class="m3-card" class:disabled-section={isSectionDisabled}>
+  <section class={["m3-card", { "disabled-section": isSectionDisabled }]}>
     <div class="header-row section-divider">
       <div class="title-group">
         <IMaterialSymbolsSync class="mi-icon" />
@@ -3379,8 +3379,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
   </section>
 
   <!-- Config File -->
-  <section class="m3-card" class:disabled-section={isSectionDisabled}>
-    <div class="header-row header-split" use:headerSplit>
+  <section class={["m3-card", { "disabled-section": isSectionDisabled }]}>
+    <div class="header-row header-split" {@attach fromAction(headerSplit)}>
       <div class="header-main">
         <div class="title-group">
           <IMaterialSymbolsEditNote class="mi-icon" />
@@ -3389,8 +3389,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
         {#if isEditorOpen}
           <div class="config-controls">
             <button
-              class="log-poll-btn"
-              class:active={isConfigSearchOpen}
+              class={["log-poll-btn", { active: isConfigSearchOpen }]}
               onclick={() => {
                 isConfigSearchOpen = !isConfigSearchOpen;
                 if (!isConfigSearchOpen) configSearchQuery = "";
@@ -3459,8 +3458,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
         >
           <div
             id="arrow-editor"
-            class="dropdown-arrow"
-            class:open={isEditorOpen}
+            class={["dropdown-arrow", { open: isEditorOpen }]}
           >
             ▼
           </div>
@@ -3564,7 +3562,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
           class="editor-container-wrapper viewer-spacing"
           bind:this={editorScroller}
           onscroll={handleEditorScroll}
-          use:resizable={"acc_editor_height"}
+          {@attach fromAction(resizable, () => "acc_editor_height")}
         >
           <div class="editor-stack">
             <div class="editor-backdrop">
@@ -3623,7 +3621,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
   <!-- Logs -->
   <section class="m3-card">
-    <div class="header-row header-split" use:headerSplit>
+    <div class="header-row header-split" {@attach fromAction(headerSplit)}>
       <div class="header-main">
         <div class="title-group">
           <IMaterialSymbolsTerminal class="mi-icon" />
@@ -3632,8 +3630,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
         {#if isLogsOpen}
           <div class="logs-controls">
             <button
-              class="log-poll-btn"
-              class:active={isLogsSearchOpen}
+              class={["log-poll-btn", { active: isLogsSearchOpen }]}
               onclick={() => {
                 isLogsSearchOpen = !isLogsSearchOpen;
                 if (!isLogsSearchOpen) logsSearchQuery = "";
@@ -3787,7 +3784,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
           class="log-box viewer-spacing"
           bind:this={logContainer}
           onscroll={handleLogScroll}
-          use:resizable={"acc_logs_height"}
+          {@attach fromAction(resizable, () => "acc_logs_height")}
         >
           {#key activeLogType}
             <div in:fade={{ duration: 250, easing: cubicOut }}>
@@ -3824,7 +3821,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   </section>
 
   <!-- Backup & Restore -->
-  <section class="m3-card" class:disabled-section={isSectionDisabled}>
+  <section class={["m3-card", { "disabled-section": isSectionDisabled }]}>
     <div class="header-row section-divider">
       <div class="title-group">
         <IMaterialSymbolsFileExport class="mi-icon" />

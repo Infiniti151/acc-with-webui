@@ -59,6 +59,12 @@ jobs:
             crowdin:
               - 'crowdin/**'
 
+      - name: Svelte Check
+        working-directory: webui
+        run: |
+          npm ci
+          npm run check
+
       - name: Build Module Assets
         env:
           CROWDIN_CHANGED: ${{ steps.filter.outputs.crowdin }}
