@@ -59,11 +59,10 @@ jobs:
             crowdin:
               - 'crowdin/**'
 
-      - name: Svelte Check
-        working-directory: webui
+      - name: Verify (svelte-check + lint)
         run: |
-          npm ci
-          npm run check
+          npm ci --prefix=webui
+          npm run verify
 
       - name: Build Module Assets
         env:

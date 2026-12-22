@@ -5,13 +5,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 /** Reactive backing state for the toast notification and confirmation prompt. */
 export const toastState = $state({
-    message: '',
-    type: 'info', // 'info' | 'success' | 'warning' | 'error' | 'confirm'
+    message: "",
+    type: "info", // 'info' | 'success' | 'warning' | 'error' | 'confirm'
     icon: null,
     visible: false,
     bannerOffset: 0,
     onConfirm: null,
-    onCancel: null
+    onCancel: null,
 });
 
 let toastTimeout = null;
@@ -19,17 +19,29 @@ let toastTimeout = null;
 /** Controller for displaying transient toast messages and confirmation prompts. */
 export const toast = {
     /** Current toast message text. */
-    get message() { return toastState.message; },
+    get message() {
+        return toastState.message;
+    },
     /** Current toast variant (`'info'`, `'success'`, `'warning'`, `'error'`, or `'confirm'`). */
-    get type() { return toastState.type; },
+    get type() {
+        return toastState.type;
+    },
     /** Optional icon identifier for the toast. */
-    get icon() { return toastState.icon; },
+    get icon() {
+        return toastState.icon;
+    },
     /** Whether the toast is currently visible. */
-    get visible() { return toastState.visible; },
+    get visible() {
+        return toastState.visible;
+    },
     /** Confirm handler for active `'confirm'` toasts, or `null`. */
-    get onConfirm() { return toastState.onConfirm; },
+    get onConfirm() {
+        return toastState.onConfirm;
+    },
     /** Cancel handler for active `'confirm'` toasts, or `null`. */
-    get onCancel() { return toastState.onCancel; },
+    get onCancel() {
+        return toastState.onCancel;
+    },
 
     /**
      * Display a toast message and optionally auto-dismiss it after `duration` ms.
@@ -37,7 +49,7 @@ export const toast = {
      * @param {'info'|'success'|'warning'|'error'|'confirm'} [type='info'] - Visual variant.
      * @param {number} [duration=4000] - Auto-dismiss delay in milliseconds; `0` stays open until dismissed.
      */
-    show(message, type = 'info', duration = 4000) {
+    show(message, type = "info", duration = 4000) {
         if (toastTimeout) clearTimeout(toastTimeout);
 
         toastState.message = message;
@@ -56,28 +68,36 @@ export const toast = {
      * @param {string} message - Text to display.
      * @param {number} [duration=4000] - Auto-dismiss delay in milliseconds.
      */
-    info(message, duration = 4000) { this.show(message, 'info', duration); },
+    info(message, duration = 4000) {
+        this.show(message, "info", duration);
+    },
 
     /**
      * Display a success toast.
      * @param {string} message - Text to display.
      * @param {number} [duration=4000] - Auto-dismiss delay in milliseconds.
      */
-    success(message, duration = 4000) { this.show(message, 'success', duration); },
+    success(message, duration = 4000) {
+        this.show(message, "success", duration);
+    },
 
     /**
      * Display a warning toast.
      * @param {string} message - Text to display.
      * @param {number} [duration=4000] - Auto-dismiss delay in milliseconds.
      */
-    warning(message, duration = 4000) { this.show(message, 'warning', duration); },
+    warning(message, duration = 4000) {
+        this.show(message, "warning", duration);
+    },
 
     /**
      * Display an error toast.
      * @param {string} message - Text to display.
      * @param {number} [duration=4000] - Auto-dismiss delay in milliseconds.
      */
-    error(message, duration = 4000) { this.show(message, 'error', duration); },
+    error(message, duration = 4000) {
+        this.show(message, "error", duration);
+    },
 
     /**
      * Update the vertical offset used to position the toast above active banners.
@@ -94,7 +114,8 @@ export const toast = {
      * @returns {Promise<boolean>} Resolves to `true` when confirmed or `false` when cancelled.
      */
     confirm(message, options = {}) {
-        const opts = typeof options === 'function' ? { action: options } : options;
+        const opts =
+            typeof options === "function" ? { action: options } : options;
         const { icon = null, action = null } = opts;
 
         return new Promise((resolve) => {
@@ -117,7 +138,7 @@ export const toast = {
                 resolve(false);
             };
 
-            this.show(message, 'confirm', 0);
+            this.show(message, "confirm", 0);
         });
     },
 
@@ -125,5 +146,5 @@ export const toast = {
     hide() {
         if (toastTimeout) clearTimeout(toastTimeout);
         toastState.visible = false;
-    }
+    },
 };

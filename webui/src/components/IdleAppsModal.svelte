@@ -4,15 +4,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
 <script>
-  import { tick } from "svelte";
-  import { fly, fade } from "svelte/transition";
-  import { cubicOut } from "svelte/easing";
-  import { fromAction } from "svelte/attachments";
-  import { pm, listPackages, getPackagesInfo } from "kernelsu";
-  import { t } from "../i18n.js";
-  import { yieldToUI } from "../utils/ui.js";
+import { getPackagesInfo, listPackages, pm } from "kernelsu";
+import { tick } from "svelte";
+import { fromAction } from "svelte/attachments";
+import { cubicOut } from "svelte/easing";
+import { fade, fly } from "svelte/transition";
+import { t } from "../i18n.js";
+import { yieldToUI } from "../utils/ui.js";
 
-  let {
+let {
     isOpen = $bindable(false),
     showSystemApps = $bindable(false),
     searchQuery = $bindable(""),
@@ -21,199 +21,200 @@ SPDX-License-Identifier: GPL-3.0-or-later
     systemAppsList = $bindable([]),
     idleApps = [],
     onConfirm = () => {},
-  } = $props();
+} = $props();
 
-  let searchExpanded = $state(false);
-  let iconsLoading = $state(false);
-  let loadedIconCount = $state(0);
-  let iconLoadTotal = $state(0);
+let searchExpanded = $state(false);
+let iconsLoading = $state(false);
+let loadedIconCount = $state(0);
+let iconLoadTotal = $state(0);
 
-  // Called by the parent right after it opens the modal
-  export async function prepare() {
+// Called by the parent right after it opens the modal
+export async function prepare() {
     searchExpanded = false;
 
     if (userAppsList.length === 0) {
-      iconsLoading = true;
-      await tick();
-      await yieldToUI();
-      await loadInstalledApps();
+        iconsLoading = true;
+        await tick();
+        await yieldToUI();
+        await loadInstalledApps();
     }
-  }
+}
 
-  // Combine, filter by search query, and sort reactively based on the System Apps toggle
-  const displayedApps = $derived(
+// Combine, filter by search query, and sort reactively based on the System Apps toggle
+const displayedApps = $derived(
     (showSystemApps
-      ? [...userAppsList, ...systemAppsList]
-      : [
-          ...userAppsList,
-          ...systemAppsList.filter(
-            (app) =>
-              idleApps.includes(app.pkg) || selectedApps.includes(app.pkg),
-          ),
-        ]
+        ? [...userAppsList, ...systemAppsList]
+        : [
+              ...userAppsList,
+              ...systemAppsList.filter(
+                  (app) =>
+                      idleApps.includes(app.pkg) ||
+                      selectedApps.includes(app.pkg),
+              ),
+          ]
     )
-      .filter((app) => {
-        const query = searchQuery.trim().toLowerCase();
-        if (!query) return true;
-        return (
-          app.name.toLowerCase().includes(query) ||
-          app.pkg.toLowerCase().includes(query)
-        );
-      })
-      .sort((a, b) => {
-        // Compare against the saved state (idleApps)
-        const aSelected = idleApps.includes(a.pkg);
-        const bSelected = idleApps.includes(b.pkg);
+        .filter((app) => {
+            const query = searchQuery.trim().toLowerCase();
+            if (!query) return true;
+            return (
+                app.name.toLowerCase().includes(query) ||
+                app.pkg.toLowerCase().includes(query)
+            );
+        })
+        .sort((a, b) => {
+            // Compare against the saved state (idleApps)
+            const aSelected = idleApps.includes(a.pkg);
+            const bSelected = idleApps.includes(b.pkg);
 
-        // Push already-saved apps above unselected apps
-        if (aSelected && !bSelected) return -1;
-        if (!aSelected && bSelected) return 1;
+            // Push already-saved apps above unselected apps
+            if (aSelected && !bSelected) return -1;
+            if (!aSelected && bSelected) return 1;
 
-        // Fallback to alphabetical sorting by name
-        return a.name.localeCompare(b.name);
-      }),
-  );
+            // Fallback to alphabetical sorting by name
+            return a.name.localeCompare(b.name);
+        }),
+);
 
-  function handleAppIconLoad() {
+function handleAppIconLoad() {
     loadedIconCount += 1;
 
     if (loadedIconCount >= iconLoadTotal) {
-      iconsLoading = false;
+        iconsLoading = false;
     }
-  }
+}
 
-  function handleAppIconError() {
+function handleAppIconError() {
     loadedIconCount += 1;
 
     if (loadedIconCount >= iconLoadTotal) {
-      iconsLoading = false;
+        iconsLoading = false;
     }
-  }
+}
 
-  // WXP provides the new multi-user pm API (pm.support is true there); KSUN
-  // doesn't yet, so fall back to the legacy functions.
-  function pickPackageApi() {
+// WXP provides the new multi-user pm API (pm.support is true there); KSUN
+// doesn't yet, so fall back to the legacy functions.
+function pickPackageApi() {
     if (
-      pm?.support &&
-      typeof pm.listPackages === "function" &&
-      typeof pm.getPackagesInfo === "function"
+        pm?.support &&
+        typeof pm.listPackages === "function" &&
+        typeof pm.getPackagesInfo === "function"
     ) {
-      return {
-        list: (type) => pm.listPackages(type),
-        info: (pkgs) => pm.getPackagesInfo(pkgs),
-      };
+        return {
+            list: (type) => pm.listPackages(type),
+            info: (pkgs) => pm.getPackagesInfo(pkgs),
+        };
     }
     if (
-      typeof listPackages === "function" &&
-      typeof getPackagesInfo === "function"
+        typeof listPackages === "function" &&
+        typeof getPackagesInfo === "function"
     ) {
-      return {
-        // eslint-disable-next-line @typescript-eslint/no-deprecated
-        list: (type) => listPackages(type),
-        // eslint-disable-next-line @typescript-eslint/no-deprecated
-        info: (pkgs) => getPackagesInfo(pkgs),
-      };
+        return {
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
+            list: (type) => listPackages(type),
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
+            info: (pkgs) => getPackagesInfo(pkgs),
+        };
     }
     return null;
-  }
+}
 
-  // pm.getPackagesInfo returns one entry per uid (multi-user), so the same
-  // package can appear more than once. Keep one entry per package, otherwise
-  // the keyed {#each} below would see duplicate keys.
-  function toAppList(infos) {
+// pm.getPackagesInfo returns one entry per uid (multi-user), so the same
+// package can appear more than once. Keep one entry per package, otherwise
+// the keyed {#each} below would see duplicate keys.
+function toAppList(infos) {
     const seen = new Set();
     const apps = [];
     for (const info of infos) {
-      if (seen.has(info.packageName)) continue;
-      seen.add(info.packageName);
-      const label = info.appLabel || info.packageName;
-      apps.push({
-        pkg: info.packageName,
-        name: label,
-        iconUrl: `ksu://icon/${info.packageName}`,
-        initial: label.charAt(0).toUpperCase(),
-      });
+        if (seen.has(info.packageName)) continue;
+        seen.add(info.packageName);
+        const label = info.appLabel || info.packageName;
+        apps.push({
+            pkg: info.packageName,
+            name: label,
+            iconUrl: `ksu://icon/${info.packageName}`,
+            initial: label.charAt(0).toUpperCase(),
+        });
     }
     return apps;
-  }
+}
 
-  async function loadInstalledApps() {
+async function loadInstalledApps() {
     try {
-      const api = pickPackageApi();
-      if (!api) {
-        console.error(
-          "KernelSU package APIs are unavailable. App lists cannot be loaded.",
-        );
-        iconsLoading = false;
-        return;
-      }
+        const api = pickPackageApi();
+        if (!api) {
+            console.error(
+                "KernelSU package APIs are unavailable. App lists cannot be loaded.",
+            );
+            iconsLoading = false;
+            return;
+        }
 
-      const userPkgs = api.list("user") || [];
-      if (userPkgs.length > 0) {
-        userAppsList = toAppList(api.info(userPkgs) || []);
-      }
+        const userPkgs = api.list("user") || [];
+        if (userPkgs.length > 0) {
+            userAppsList = toAppList(api.info(userPkgs) || []);
+        }
 
-      const sysPkgs = api.list("system") || [];
-      if (sysPkgs.length > 0) {
-        systemAppsList = toAppList(api.info(sysPkgs) || []);
-      }
+        const sysPkgs = api.list("system") || [];
+        if (sysPkgs.length > 0) {
+            systemAppsList = toAppList(api.info(sysPkgs) || []);
+        }
 
-      await tick();
+        await tick();
 
-      loadedIconCount = 0;
-      iconLoadTotal = displayedApps.length;
+        loadedIconCount = 0;
+        iconLoadTotal = displayedApps.length;
 
-      if (iconLoadTotal === 0) {
-        iconsLoading = false;
-      } else {
-        setTimeout(() => {
-          iconsLoading = false;
-        }, 6000);
-      }
+        if (iconLoadTotal === 0) {
+            iconsLoading = false;
+        } else {
+            setTimeout(() => {
+                iconsLoading = false;
+            }, 6000);
+        }
     } catch (e) {
-      console.error("Failed to load installed apps:", e);
-      iconsLoading = false;
+        console.error("Failed to load installed apps:", e);
+        iconsLoading = false;
     }
-  }
+}
 
-  function toggleApp(pkg) {
+function toggleApp(pkg) {
     if (selectedApps.includes(pkg)) {
-      selectedApps = selectedApps.filter((p) => p !== pkg);
+        selectedApps = selectedApps.filter((p) => p !== pkg);
     } else {
-      selectedApps = [...selectedApps, pkg];
+        selectedApps = [...selectedApps, pkg];
     }
-  }
+}
 
-  function clearAllApps() {
+function clearAllApps() {
     selectedApps = [];
-  }
+}
 
-  function checkOverflow(node) {
+function checkOverflow(node) {
     const determineOverflow = () => {
-      if (node.scrollWidth > node.clientWidth) {
-        node.classList.add("is-overflowing");
-      } else {
-        node.classList.remove("is-overflowing");
-      }
+        if (node.scrollWidth > node.clientWidth) {
+            node.classList.add("is-overflowing");
+        } else {
+            node.classList.remove("is-overflowing");
+        }
     };
 
     const observer = new ResizeObserver(determineOverflow);
     observer.observe(node);
 
     return {
-      destroy() {
-        observer.disconnect();
-      },
+        destroy() {
+            observer.disconnect();
+        },
     };
-  }
+}
 
-  $effect(() => {
+$effect(() => {
     if (isOpen) {
-      document.body.style.overflow = "hidden";
+        document.body.style.overflow = "hidden";
     } else {
-      document.body.style.overflow = "";
+        document.body.style.overflow = "";
     }
-  });
+});
 </script>
 
 {#if isOpen}
@@ -368,7 +369,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
         >
           {t("cancel")}
         </button>
-        <button class="m3-btn btn-primary modal-action-btn" onclick={onConfirm}>
+        <button
+          class="m3-btn btn-primary modal-action-btn"
+          onclick={() => onConfirm()}
+        >
           {t("confirm")}
           {#if selectedApps.length > 0 && !iconsLoading}
             <span class="selection-count">{selectedApps.length}</span>

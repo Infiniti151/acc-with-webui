@@ -3,8 +3,8 @@ SPDX-FileCopyrightText: 2026 Infiniti151
 SPDX-License-Identifier: GPL-3.0-or-later
 **/
 
-import { exec } from "../utils/exec.js";
 import { t } from "../i18n.js";
+import { exec } from "../utils/exec.js";
 
 const RESTART_FLAG = "/data/local/tmp/acc_restart_required";
 
@@ -18,7 +18,9 @@ let restartBlocked = null;
 /** Controller for managing active banners and daemon-restart prompts. */
 export const banner = {
     /** Active banner items in `bannerState`. */
-    get items() { return bannerState.items; },
+    get items() {
+        return bannerState.items;
+    },
 
     /**
      * Add a banner, or update it in place if `id` already exists.
@@ -32,8 +34,28 @@ export const banner = {
      * @param {Function|null} [options.actionDisabled=null] - Predicate returning whether the action button is disabled.
      * @param {boolean} [options.pulse=false] - Whether to apply pulse styling to the banner.
      */
-    show(id, { order = 0, icon = null, text, actionLabel = null, onAction = null, actionDisabled = null, pulse = false }) {
-        const item = { id, order, icon, text, actionLabel, onAction, actionDisabled, pulse };
+    show(
+        id,
+        {
+            order = 0,
+            icon = null,
+            text,
+            actionLabel = null,
+            onAction = null,
+            actionDisabled = null,
+            pulse = false,
+        },
+    ) {
+        const item = {
+            id,
+            order,
+            icon,
+            text,
+            actionLabel,
+            onAction,
+            actionDisabled,
+            pulse,
+        };
         const i = bannerState.items.findIndex((b) => b.id === id);
         if (i === -1) bannerState.items.push(item);
         else bannerState.items[i] = item;

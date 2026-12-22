@@ -1,11 +1,23 @@
 /**
-SPDX-FileCopyrightText: 2026 Infiniti151
-SPDX-License-Identifier: GPL-3.0-or-later
-**/
+ * SPDX-FileCopyrightText: 2026 Infiniti151
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 
-// This file exists only to quiet the IDE language server for the root workspace
-import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 
+/** @type {import('@sveltejs/vite-plugin-svelte').SvelteConfig} */
 export default {
-  preprocess: vitePreprocess()
+  preprocess: vitePreprocess(),
+  compilerOptions: {
+    runes: true,
+  },
+  vitePlugin: {
+    // Keep runes mode for source components only. Libraries in
+    // node_modules go back to automatic detection.
+    dynamicCompileOptions({ filename }) {
+      if (filename.includes("node_modules")) {
+        return { runes: undefined };
+      }
+    },
+  },
 };

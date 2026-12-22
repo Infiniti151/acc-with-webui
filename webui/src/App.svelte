@@ -4,76 +4,77 @@ SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
 <script>
-  import { onMount, tick, untrack } from "svelte";
-  import { fly, slide, fade, scale } from "svelte/transition";
-  import { fromAction } from "svelte/attachments";
-  import { cubicOut } from "svelte/easing";
-  import { version, acc_version } from "../package.json";
-  import { t, getLocale, setLocale, getAvailableLocales } from "./i18n.js";
-  import { exec } from "./utils/exec.js";
-  import {
-    yieldToUI,
-    headerSplit,
-    slideNoFade,
-    smoothWidth,
-    resizable,
-    scrollToMatch,
-    stepSearchMatch,
-    scrollCardIntoView,
-    scrollToEdge,
-    restoreContainerScroll,
-    createDebouncedScrollHandler,
-    setupComplementaryColors,
-    findMatches,
-    getHighlightedConfig,
-    getHighlightedLogs,
-  } from "./utils/ui.js";
-  import { DirectoryBrowser, shellQuote } from "./utils/browser.svelte.js";
-  import {
+import { onMount, tick, untrack } from "svelte";
+import { fromAction } from "svelte/attachments";
+import { cubicOut } from "svelte/easing";
+import { fade, fly, scale, slide } from "svelte/transition";
+import BannerStack from "./components/BannerStack.svelte";
+import DirectoryBrowserModal from "./components/DirectoryBrowserModal.svelte";
+import DropdownModal from "./components/DropdownModal.svelte";
+import IdleAppsModal from "./components/IdleAppsModal.svelte";
+import ProcessInfoModal from "./components/ProcessInfoModal.svelte";
+import Toast from "./components/Toast.svelte";
+import {
     ACC_RUNTIME_DIR,
-    EXPORT_FLAG,
-    EXPORT_DIR,
-    CONFIG_PATH,
-    DEFAULT_CONFIG_PATH,
-    PROP_PATH,
-    TEST_LOG,
-    TEST_HB,
-    TEST_KILLED,
     BROWSER_ROOT,
     CONFIG_BACKUP_PATH,
     CONFIG_IMPORT_TMP,
+    CONFIG_PATH,
+    DEFAULT_CONFIG_PATH,
+    EXPORT_DIR,
+    EXPORT_FLAG,
     LOGS_PERSISTENT_GLOB,
     LOGS_VOLATILE_GLOB,
-  } from "./config/paths.js";
-  import { toast } from "./stores/toast.svelte.js";
-  import { banner } from "./stores/banner.svelte.js";
-  import Toast from "./components/Toast.svelte";
-  import BannerStack from "./components/BannerStack.svelte";
-  import DropdownModal from "./components/DropdownModal.svelte";
-  import IdleAppsModal from "./components/IdleAppsModal.svelte";
-  import ProcessInfoModal from "./components/ProcessInfoModal.svelte";
-  import DirectoryBrowserModal from "./components/DirectoryBrowserModal.svelte";
+    PROP_PATH,
+    TEST_HB,
+    TEST_KILLED,
+    TEST_LOG,
+} from "./config/paths.js";
+import { getAvailableLocales, getLocale, setLocale, t } from "./i18n.js";
+import { banner } from "./stores/banner.svelte.js";
+import { toast } from "./stores/toast.svelte.js";
+import { DirectoryBrowser, shellQuote } from "./utils/browser.svelte.js";
+import { exec } from "./utils/exec.js";
+import {
+    createDebouncedScrollHandler,
+    findMatches,
+    getHighlightedConfig,
+    getHighlightedLogs,
+    headerSplit,
+    resizable,
+    restoreContainerScroll,
+    scrollCardIntoView,
+    scrollToEdge,
+    scrollToMatch,
+    setupComplementaryColors,
+    slideNoFade,
+    smoothWidth,
+    stepSearchMatch,
+    yieldToUI,
+} from "./utils/ui.js";
 
-  // =========================
-  // Global
-  // =========================
-  const SCROLL_KEYS = [
+// =========================
+// Global
+// =========================
+const version = __APP_VERSION__;
+const accVersion = __ACC_VERSION__ || "--";
+const SCROLL_KEYS = [
     "acc_scroll_pos",
     "acc_log_scroll",
     "acc_editor_scroll",
     "acc_editor_height",
     "acc_testall_height",
     "acc_logs_height",
-  ];
-  const TIMESTAMP_KEY = "acc_last_unload";
-  const MAX_AGE_MS = 6_000; // 6 seconds
-  const isRotationRecovery = checkIsRotation();
+];
+const TIMESTAMP_KEY = "acc_last_unload";
+const MAX_AGE_MS = 6_000; // 6 seconds
+const isRotationRecovery = checkIsRotation();
 
-  const TEST_HB_TIMEOUT = 20; // seconds without a heartbeat before the test is stopped
-  const TEST_UNPLUG_POLLS = 2; // consecutive polls (~2 s) without a charger before stopping
+const TEST_HB_TIMEOUT = 20; // seconds without a heartbeat before the test is stopped
+const TEST_UNPLUG_POLLS = 2; // consecutive polls (~2 s) without a charger before stopping
 
-  // move accd process out of the app's cgroups
-  const MOVE_ACCD_SH = `
+// move accd process out of the app's cgroups
+const MOVE_ACCD_SH = `
     move_accd() {
       local PID
       PID=$(pgrep -xo accd.sh)
@@ -97,9 +98,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
     }
   `;
 
-  const TEST_CHECK_CHARGER = true;
+const TEST_CHECK_CHARGER = true;
 
-  const PLUG_SH = `
+const PLUG_SH = `
     plugged() {
       seen=0
       for d in /sys/class/power_supply/*; do
@@ -120,9 +121,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
     }
   `;
 
-  // Prints the PID of the live accd.sh, or 0 when it isn't running.
-  // If several are alive, report the lowest PID.
-  const DAEMON_STATUS_CMD = `
+// Prints the PID of the live accd.sh, or 0 when it isn't running.
+// If several are alive, report the lowest PID.
+const DAEMON_STATUS_CMD = `
     _dr=
     for _dp in $(pgrep -x accd.sh 2>/dev/null); do
       [ -r /proc/$_dp/status ] || continue
@@ -133,9 +134,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
     if [ -n "$_dr" ]; then echo "$_dr"; else echo 0; fi
   `;
 
-  // Live (non-zombie) accd.sh PIDs, one per line. Used to tell a restarted
-  // daemon (new PID) apart from the old one that is still shutting down.
-  const DAEMON_PIDS_CMD = `
+// Live (non-zombie) accd.sh PIDs, one per line. Used to tell a restarted
+// daemon (new PID) apart from the old one that is still shutting down.
+const DAEMON_PIDS_CMD = `
     for _dp in $(pgrep -x accd.sh 2>/dev/null); do
       [ -r /proc/$_dp/status ] || continue
       grep -q '^State:[[:space:]]*[ZX]' /proc/$_dp/status 2>/dev/null && continue
@@ -143,7 +144,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     done
   `;
 
-  const STATUS_CMD = `
+const STATUS_CMD = `
     cat /sys/class/power_supply/battery/health 2>/dev/null || echo 0
     printf '\\x1E'
     cat /sys/class/power_supply/battery/temp 2>/dev/null || echo 0
@@ -175,108 +176,110 @@ SPDX-License-Identifier: GPL-3.0-or-later
     cat ${CONFIG_PATH} 2>/dev/null
   `;
 
-  const SWITCH_BANNERS = {
+const SWITCH_BANNERS = {
     detecting: () => ({
-      icon: "spinner",
-      pulse: true,
-      text: t("bannerDetectingSwitch"),
+        icon: "spinner",
+        pulse: true,
+        text: t("bannerDetectingSwitch"),
     }),
     stopped: () => ({
-      icon: "warning",
-      text: t("bannerDaemonStoppedNoSwitch"),
-      actionLabel: t("testAll"),
-      onAction: startTestAllFromBanner,
+        icon: "warning",
+        text: t("bannerDaemonStoppedNoSwitch"),
+        actionLabel: t("testAll"),
+        onAction: startTestAllFromBanner,
     }),
     select: () => ({
-      icon: "warning",
-      text: t("bannerSelectSwitch"),
-      actionLabel: t("select"),
-      onAction: () => (showSwitchModal = true),
+        icon: "warning",
+        text: t("bannerSelectSwitch"),
+        actionLabel: t("select"),
+        onAction: () => (showSwitchModal = true),
     }),
     waiting: () => ({
-      icon: "warning",
-      text: t("bannerChargerConnected"),
+        icon: "warning",
+        text: t("bannerChargerConnected"),
     }),
     none: () => ({
-      icon: "warning",
-      text: t("bannerNoSwitchFound"),
+        icon: "warning",
+        text: t("bannerNoSwitchFound"),
     }),
-  };
+};
 
-  // Fresh start: drop old scroll positions
-  if (!isRotationRecovery) {
-    SCROLL_KEYS.forEach((key) => localStorage.removeItem(key));
-  }
+// Fresh start: drop old scroll positions
+if (!isRotationRecovery) {
+    SCROLL_KEYS.forEach((key) => {
+        localStorage.removeItem(key);
+    });
+}
 
-  // Background Polling Timer
-  let statusPollInterval = null;
+// Background Polling Timer
+let statusPollInterval = null;
 
-  // Button Description State
-  let activeDescriptions = $state(load("activeDescriptions", {}));
+// Button Description State
+let activeDescriptions = $state(load("activeDescriptions", {}));
 
-  function toggleDescription(key) {
+function toggleDescription(key) {
     activeDescriptions[key] = !activeDescriptions[key];
-  }
+}
 
-  function startTestAllFromBanner() {
+function startTestAllFromBanner() {
     if (testAllState === "done") testAllState = "idle"; // a finished run has to be reset first
     handleTestAll();
-  }
+}
 
-  async function updateStatus() {
+async function updateStatus() {
     const epoch = statusEpoch;
     const res = await exec(STATUS_CMD);
     // exec is async: a control action may have started or finished meanwhile
     const staleDaemon = epoch !== statusEpoch || isTransitioning;
     if (res.errno !== 0) {
-      console.error(
-        `exec failed with errno ${res.errno}:`,
-        res.stderr || "Unknown error",
-      );
+        console.error(
+            `exec failed with errno ${res.errno}:`,
+            res.stderr || "Unknown error",
+        );
     }
     const [
-      healthRes,
-      tempRes,
-      voltRes,
-      currRes,
-      statRes,
-      plugRes,
-      tswRes,
-      cfgRes,
+        healthRes,
+        tempRes,
+        voltRes,
+        currRes,
+        statRes,
+        plugRes,
+        tswRes,
+        cfgRes,
     ] = (res.stdout || "").split("\x1E").map((s) => s.trim());
 
     const isValid =
-      healthRes && healthRes !== "ksu not found" && healthRes !== "0";
+        healthRes && healthRes !== "ksu not found" && healthRes !== "0";
 
     health = isValid ? healthRes : "N/A";
 
     if (!isValid) {
-      temperature = voltage = current = "—";
+        temperature = voltage = current = "—";
     } else {
-      const temp = parseInt(tempRes, 10);
-      const volt = parseInt(voltRes, 10);
-      const curr = parseInt(currRes, 10);
+        const temp = parseInt(tempRes, 10);
+        const volt = parseInt(voltRes, 10);
+        const curr = parseInt(currRes, 10);
 
-      currentRaw = Number.isFinite(curr) ? curr : null;
+        currentRaw = Number.isFinite(curr) ? curr : null;
 
-      temperature = isNaN(temp)
-        ? "—"
-        : `${temp > 100 ? (temp / 10).toFixed(1) : temp} °C`;
-      voltage = isNaN(volt)
-        ? "—"
-        : `${(volt > 100000 ? volt / 1e6 : volt / 1e3).toFixed(2)} V`;
-      current = isNaN(curr) ? "—" : `${Math.floor(curr / 1000)} mA`;
+        temperature = Number.isNaN(temp)
+            ? "—"
+            : `${temp > 100 ? (temp / 10).toFixed(1) : temp} °C`;
+        voltage = Number.isNaN(volt)
+            ? "—"
+            : `${(volt > 100000 ? volt / 1e6 : volt / 1e3).toFixed(2)} V`;
+        current = Number.isNaN(curr) ? "—" : `${Math.floor(curr / 1000)} mA`;
     }
 
     const rawConfigText = cfgRes || "";
     const capacityMatch = rawConfigText.match(/^capacity=\(([^)]+)\)/m);
     const temperatureMatch = rawConfigText.match(/^temperature=\(([^)]+)\)/m);
     const resetBattStatsMatch = rawConfigText.match(
-      /^resetBattStats=\(([^)]+)\)/m,
+        /^resetBattStats=\(([^)]+)\)/m,
     );
     const aiapcMatch = rawConfigText.match(/^allowIdleAbovePcap=(true|false)/m);
     const pbimMatch = rawConfigText.match(
-      /^prioritizeBattIdleMode=(true|false|no)/m,
+        /^prioritizeBattIdleMode=(true|false|no)/m,
     );
     const omMatch = rawConfigText.match(/^offMid=(true|false)/m);
     const iaMatch = rawConfigText.match(/^idleApps\s*=\s*(.*)/m);
@@ -287,10 +290,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
     let pauseVal = null;
     let shutdownVal = null;
     if (capacityMatch?.[1]) {
-      const parts = capacityMatch[1].trim().split(/\s+/);
-      resumeVal = parseInt(parts[2]);
-      pauseVal = parseInt(parts[3]);
-      shutdownVal = parseInt(parts[0]);
+        const parts = capacityMatch[1].trim().split(/\s+/);
+        resumeVal = parseInt(parts[2], 10);
+        pauseVal = parseInt(parts[3], 10);
+        shutdownVal = parseInt(parts[0], 10);
     }
 
     // temperature=(cooldown_temp max_temp resume_temp shutdown_temp)
@@ -298,322 +301,311 @@ SPDX-License-Identifier: GPL-3.0-or-later
     let resumeTempVal = null;
     let shutdownTempVal = null;
     if (temperatureMatch?.[1]) {
-      const parts = temperatureMatch[1].trim().split(/\s+/);
-      maxTempVal = parseInt(parts[1]);
-      resumeTempVal = parseInt(parts[2]);
-      shutdownTempVal = parseInt(parts[3]);
+        const parts = temperatureMatch[1].trim().split(/\s+/);
+        maxTempVal = parseInt(parts[1], 10);
+        resumeTempVal = parseInt(parts[2], 10);
+        shutdownTempVal = parseInt(parts[3], 10);
     }
 
     if (!staleDaemon) {
-      const pid = parseInt(statRes, 10);
-      isRunning = Number.isFinite(pid) && pid > 0;
-      daemonPid = isRunning ? pid : null;
+        const pid = parseInt(statRes, 10);
+        isRunning = Number.isFinite(pid) && pid > 0;
+        daemonPid = isRunning ? pid : null;
     }
     statusReady = true;
 
     if (plugRes === "1") {
-      isPlugged = true;
-      unpluggedPolls = 0;
+        isPlugged = true;
+        unpluggedPolls = 0;
     } else if (++unpluggedPolls >= 2) {
-      isPlugged = false;
+        isPlugged = false;
     }
 
     if (tswRes === "1") {
-      isAutoSelecting = true;
-      lastTestingSw = Date.now();
+        isAutoSelecting = true;
+        lastTestingSw = Date.now();
     } else if (Date.now() - lastTestingSw > 10000) {
-      isAutoSelecting = false; // 10s hold avoids flicker between switch cycles
+        isAutoSelecting = false; // 10s hold avoids flicker between switch cycles
     }
 
     if (!staleDaemon) {
-      daemonStatus = isRunning ? t("running") : t("stopped");
+        daemonStatus = isRunning ? t("running") : t("stopped");
     }
 
     if (initialLoad && rawConfigText) {
-      if (keepRestoredEdits) {
-        keepRestoredEdits = false; // one-shot: only the first load after rotation
-      } else {
-        configText = rawConfigText;
-      }
-
-      if (
-        resumeVal !== null &&
-        pauseVal !== null &&
-        shutdownVal !== null &&
-        !isNaN(resumeVal) &&
-        !isNaN(pauseVal) &&
-        !isNaN(shutdownVal)
-      ) {
-        resumeThresh = resumeVal;
-        pauseThresh = pauseVal;
-        shutdownThresh = shutdownVal;
-      }
-
-      if ([maxTempVal, resumeTempVal, shutdownTempVal].every(Number.isFinite)) {
-        maxTemp = maxTempVal;
-        resumeTemp = resumeTempVal;
-        shutdownTemp = shutdownTempVal;
-      }
-
-      if (resetBattStatsMatch?.[1]) {
-        const params = resetBattStatsMatch[1].trim().split(/\s+/);
-        rbsp = params[0] === "true"; // Index 0: Pause
-        rbsu = params[1] === "true"; // Index 1: Unplug
-        rbspl = params[2] === "true"; // Index 2: Plug
-      }
-      if (aiapcMatch?.[1]) {
-        aiapc = aiapcMatch[1] === "true";
-      }
-      if (pbimMatch?.[1]) {
-        pbim = pbimMatch[1] === "true";
-      }
-      if (omMatch?.[1]) {
-        om = omMatch[1] === "true";
-      }
-      if (foMatch?.[1]) {
-        fo = foMatch[1] === "true";
-      }
-      if (iaMatch) {
-        let rawVal = iaMatch[1].trim();
-
-        rawVal = rawVal.split("#")[0].trim();
-
-        if (!rawVal || /^(null|""|''|\(\))$/i.test(rawVal)) {
-          idleApps = [];
+        if (keepRestoredEdits) {
+            keepRestoredEdits = false; // one-shot: only the first load after rotation
         } else {
-          rawVal = rawVal.replace(/^["'(]+|[)"']+$/g, "").trim();
-
-          idleApps = rawVal
-            ? rawVal
-                .split(/[\s,]+/)
-                .map((s) => s.trim())
-                .filter(Boolean)
-            : [];
+            configText = rawConfigText;
         }
-      } else {
-        idleApps = [];
-      }
-      initialLoad = false;
+
+        if (
+            resumeVal !== null &&
+            pauseVal !== null &&
+            shutdownVal !== null &&
+            !Number.isNaN(resumeVal) &&
+            !Number.isNaN(pauseVal) &&
+            !Number.isNaN(shutdownVal)
+        ) {
+            resumeThresh = resumeVal;
+            pauseThresh = pauseVal;
+            shutdownThresh = shutdownVal;
+        }
+
+        if (
+            [maxTempVal, resumeTempVal, shutdownTempVal].every(Number.isFinite)
+        ) {
+            maxTemp = maxTempVal;
+            resumeTemp = resumeTempVal;
+            shutdownTemp = shutdownTempVal;
+        }
+
+        if (resetBattStatsMatch?.[1]) {
+            const params = resetBattStatsMatch[1].trim().split(/\s+/);
+            rbsp = params[0] === "true"; // Index 0: Pause
+            rbsu = params[1] === "true"; // Index 1: Unplug
+            rbspl = params[2] === "true"; // Index 2: Plug
+        }
+        if (aiapcMatch?.[1]) {
+            aiapc = aiapcMatch[1] === "true";
+        }
+        if (pbimMatch?.[1]) {
+            pbim = pbimMatch[1] === "true";
+        }
+        if (omMatch?.[1]) {
+            om = omMatch[1] === "true";
+        }
+        if (foMatch?.[1]) {
+            fo = foMatch[1] === "true";
+        }
+        if (iaMatch) {
+            let rawVal = iaMatch[1].trim();
+
+            rawVal = rawVal.split("#")[0].trim();
+
+            if (!rawVal || /^(null|""|''|\(\))$/i.test(rawVal)) {
+                idleApps = [];
+            } else {
+                rawVal = rawVal.replace(/^["'(]+|[)"']+$/g, "").trim();
+
+                idleApps = rawVal
+                    ? rawVal
+                          .split(/[\s,]+/)
+                          .map((s) => s.trim())
+                          .filter(Boolean)
+                    : [];
+            }
+        } else {
+            idleApps = [];
+        }
+        initialLoad = false;
     }
 
     if (!isSavingSwitch) {
-      const rawSwitch = switchMatch?.[1]?.trim() ?? "";
-      // Strip any accidental remaining parentheses, quotes, or whitespace
-      const cfgSwitch = rawSwitch.replace(/^[('"]+|[)'"]+$/g, "").trim();
+        const rawSwitch = switchMatch?.[1]?.trim() ?? "";
+        // Strip any accidental remaining parentheses, quotes, or whitespace
+        const cfgSwitch = rawSwitch.replace(/^[('"]+|[)'"]+$/g, "").trim();
 
-      const wasEmpty = currentSwitch === "";
-      currentSwitch = cfgSwitch;
+        const wasEmpty = currentSwitch === "";
+        currentSwitch = cfgSwitch;
 
-      // Show a manually applied switch (ends with "--") in Manual Override too
-      if (wasEmpty && !manualSwitchInput && cfgSwitch.endsWith("--")) {
-        manualSwitchInput = cfgSwitch;
-      }
+        // Show a manually applied switch (ends with "--") in Manual Override too
+        if (wasEmpty && !manualSwitchInput && cfgSwitch.endsWith("--")) {
+            manualSwitchInput = cfgSwitch;
+        }
 
-      // ACC picked a switch on its own: refresh the working-switches list
-      if (wasEmpty && cfgSwitch && switchesLoaded) loadChargingSwitches();
+        // ACC picked a switch on its own: refresh the working-switches list
+        if (wasEmpty && cfgSwitch && switchesLoaded) loadChargingSwitches();
     }
 
     // Keep the module description in step with the real daemon state.
     // Thresholds are loaded by now, and we skip while start/stop is in progress.
     if (!staleDaemon && !initialLoad) syncModuleDescription();
-  }
+}
 
-  async function toggleSetting(key, checked) {
+async function toggleSetting(key, checked) {
     const val = checked ? "true" : "false";
 
     const res = await exec(`/dev/acca -s ${key}=${val}`);
 
     if (res.errno !== 0) {
-      console.error(`Failed to set ${key}: `, res.stderr);
-      await updateStatus();
+        console.error(`Failed to set ${key}: `, res.stderr);
+        await updateStatus();
     } else {
-      await syncConfigEditor();
-      await banner.requireRestart();
+        await syncConfigEditor();
+        await banner.requireRestart();
     }
-  }
+}
 
-  $effect(() => {
+$effect(() => {
     const mode = switchBannerMode;
     if (!mode) {
-      untrack(() => banner.hide("switch"));
-      return;
+        untrack(() => banner.hide("switch"));
+        return;
     }
     untrack(() =>
-      banner.show("switch", { order: 0, ...SWITCH_BANNERS[mode]() }),
+        banner.show("switch", { order: 0, ...SWITCH_BANNERS[mode]() }),
     );
-  });
+});
 
-  // ======================================
-  // Scroll & State Orientation Persistence
-  // ======================================
-  const handleLogScroll = createDebouncedScrollHandler("acc_log_scroll");
-  const handleEditorScroll = createDebouncedScrollHandler("acc_editor_scroll");
-  const lastSaved = new Map();
-  let hasRestoredScroll = false;
-  let hasRestoredLogScroll = false;
-  let hasRestoredEditorScroll = false;
+// ======================================
+// Scroll & State Orientation Persistence
+// ======================================
+const handleLogScroll = createDebouncedScrollHandler("acc_log_scroll");
+const handleEditorScroll = createDebouncedScrollHandler("acc_editor_scroll");
+const lastSaved = new Map();
+let hasRestoredScroll = false;
+let hasRestoredLogScroll = false;
+let hasRestoredEditorScroll = false;
 
-  // Calculate if this is a quick rotation recovery
-  function checkIsRotation() {
+// Calculate if this is a quick rotation recovery
+function checkIsRotation() {
     try {
-      const raw = localStorage.getItem(TIMESTAMP_KEY);
-      if (!raw) return false;
-      const age = Date.now() - parseInt(raw, 10);
-      return age < MAX_AGE_MS;
+        const raw = localStorage.getItem(TIMESTAMP_KEY);
+        if (!raw) return false;
+        const age = Date.now() - parseInt(raw, 10);
+        return age < MAX_AGE_MS;
     } catch (_) {
-      return false;
+        return false;
     }
-  }
+}
 
-  // Read a persisted value. On a fresh start, always use the fallback.
-  // The fallback's type decides how it's parsed (string stays raw, the rest is JSON).
-  function load(key, fallback) {
+// Read a persisted value. On a fresh start, always use the fallback.
+// The fallback's type decides how it's parsed (string stays raw, the rest is JSON).
+function load(key, fallback) {
     if (!isRotationRecovery) return fallback;
     try {
-      const raw = localStorage.getItem(key);
-      if (raw === null) return fallback;
-      return typeof fallback === "string" ? raw || fallback : JSON.parse(raw);
+        const raw = localStorage.getItem(key);
+        if (raw === null) return fallback;
+        return typeof fallback === "string" ? raw || fallback : JSON.parse(raw);
     } catch (_) {
-      return fallback;
+        return fallback;
     }
-  }
+}
 
-  function saveUnloadTime() {
+function saveUnloadTime() {
     localStorage.setItem(TIMESTAMP_KEY, Date.now().toString());
-  }
+}
 
-  // --- State persistence ---
-  $effect(() => {
+// --- State persistence ---
+$effect(() => {
     const persisted = {
-      testAllState,
-      testAllLogs,
-      testAllPid,
-      testWasRunning,
-      showAppModal,
-      showProcessInfo,
-      browserOpen: browser.isOpen,
-      browserMode: browser.mode,
-      browserPath: browser.currentPath,
-      showLangModal,
-      showSwitchModal,
-      showSystemApps,
-      searchQuery,
-      userAppsList,
-      systemAppsList,
-      selectedApps,
-      isEditorOpen,
-      configText,
-      originalConfigText,
-      isConfigSearchOpen,
-      configSearchQuery,
-      configMatchIndex,
-      configHistory,
-      configHistoryIndex,
-      isLogsOpen,
-      activeLogType,
-      logsContent,
-      logSnapshots,
-      isLogsPolling,
-      isLogsSearchOpen,
-      logsSearchQuery,
-      logsMatchIndex,
-      activeDescriptions,
+        testAllState,
+        testAllLogs,
+        testAllPid,
+        testWasRunning,
+        showAppModal,
+        showProcessInfo,
+        browserOpen: browser.isOpen,
+        browserMode: browser.mode,
+        browserPath: browser.currentPath,
+        showLangModal,
+        showSwitchModal,
+        showSystemApps,
+        searchQuery,
+        userAppsList,
+        systemAppsList,
+        selectedApps,
+        isEditorOpen,
+        configText,
+        originalConfigText,
+        isConfigSearchOpen,
+        configSearchQuery,
+        configMatchIndex,
+        configHistory,
+        configHistoryIndex,
+        isLogsOpen,
+        activeLogType,
+        logsContent,
+        logSnapshots,
+        isLogsPolling,
+        isLogsSearchOpen,
+        logsSearchQuery,
+        logsMatchIndex,
+        activeDescriptions,
     };
 
     for (const [key, value] of Object.entries(persisted)) {
-      try {
-        const v = $state.snapshot(value);
-        const str = typeof v === "string" ? v : JSON.stringify(v);
-        if (lastSaved.get(key) === str) continue;
-        localStorage.setItem(key, str);
-        lastSaved.set(key, str);
-      } catch (e) {
-        console.error(`Failed to persist ${key}:`, e);
-      }
+        try {
+            const v = $state.snapshot(value);
+            const str = typeof v === "string" ? v : JSON.stringify(v);
+            if (lastSaved.get(key) === str) continue;
+            localStorage.setItem(key, str);
+            lastSaved.set(key, str);
+        } catch (e) {
+            console.error(`Failed to persist ${key}:`, e);
+        }
     }
-  });
+});
 
-  // --- WebUI scroll persistence ---
-  $effect(() => {
+// --- WebUI scroll persistence ---
+$effect(() => {
     if (isRotationRecovery && !hasRestoredScroll) {
-      const savedScroll = localStorage.getItem("acc_scroll_pos");
+        const savedScroll = localStorage.getItem("acc_scroll_pos");
 
-      if (savedScroll !== null) {
-        tick().then(() => {
-          window.scrollTo({
-            top: parseInt(savedScroll, 10),
-            behavior: "instant",
-          });
-        });
-      }
-      hasRestoredScroll = true;
+        if (savedScroll !== null) {
+            tick().then(() => {
+                window.scrollTo({
+                    top: parseInt(savedScroll, 10),
+                    behavior: "instant",
+                });
+            });
+        }
+        hasRestoredScroll = true;
     }
-  });
+});
 
-  // --- Config scroll persistence (with delay for rotation stability) ---
-  $effect(() => {
+// --- Config scroll persistence (with delay for rotation stability) ---
+$effect(() => {
     if (
-      !isRotationRecovery ||
-      hasRestoredEditorScroll ||
-      !isEditorOpen ||
-      !editorScroller ||
-      !configText
+        !isRotationRecovery ||
+        hasRestoredEditorScroll ||
+        !isEditorOpen ||
+        !editorScroller ||
+        !configText
     )
-      return;
+        return;
 
     hasRestoredEditorScroll = true;
     setTimeout(() => {
-      restoreContainerScroll(editorScroller, "acc_editor_scroll");
+        restoreContainerScroll(editorScroller, "acc_editor_scroll");
     }, 50);
-  });
+});
 
-  // --- Logs scroll persistence ---
-  $effect(() => {
+// --- Logs scroll persistence ---
+$effect(() => {
     if (
-      !isRotationRecovery ||
-      hasRestoredLogScroll ||
-      !isLogsOpen ||
-      !logContainer ||
-      !logsContent ||
-      logsContent === "Loading logs..."
+        !isRotationRecovery ||
+        hasRestoredLogScroll ||
+        !isLogsOpen ||
+        !logContainer ||
+        !logsContent ||
+        logsContent === "Loading logs..."
     )
-      return;
+        return;
 
     hasRestoredLogScroll = true;
     restoreContainerScroll(logContainer, "acc_log_scroll");
-  });
+});
 
-  // =========================
-  // WebUI Banner
-  // =========================
-  let showLangModal = $state(load("showLangModal", false));
-  let currentLocale = $state(getLocale());
-  let availableLocales = getAvailableLocales();
-  let androidVersion = $state("--");
-  let kernelVersion = $state("--");
-  let currentRaw = $state(null);
+// =========================
+// WebUI Banner
+// =========================
+let showLangModal = $state(load("showLangModal", false));
+let currentLocale = $state(getLocale());
+let availableLocales = getAvailableLocales();
+let androidVersion = $state("--");
+let kernelVersion = $state("--");
+let currentRaw = $state(null);
 
-  let initialLoad = $state(true);
-  let currentEnv = $state(t("detectingEnvironment"));
+let initialLoad = $state(true);
+let currentEnv = $state(t("detectingEnvironment"));
 
-  let systemInfoLine = $derived(
+let systemInfoLine = $derived(
     `${currentEnv} • Android ${androidVersion} • Kernel ${kernelVersion}`,
-  );
+);
 
-  let isCharging = $derived(isPlugged && currentRaw !== null && currentRaw > 0);
-
-  let fillPercentage = $derived(Math.min(Math.max(pauseThresh || 0, 0), 100));
-  let fluidHeight = $derived((160 * fillPercentage) / 100);
-  let fluidY = $derived(170 - fluidHeight);
-
-  let wavePath1 = $derived(
-    `M 10 ${fluidY} Q 30 ${fluidY - 4}, 50 ${fluidY} T 90 ${fluidY} L 90 170 L 10 170 Z`,
-  );
-  let wavePath2 = $derived(
-    `M 10 ${fluidY} Q 30 ${fluidY + 4}, 50 ${fluidY} T 90 ${fluidY} L 90 170 L 10 170 Z`,
-  );
-
-  async function detectEnvironment() {
+async function detectEnvironment() {
     currentEnv = t("checking");
 
     // Execute root detector, getprop for Android version, and uname for Kernel release in a single call
@@ -635,149 +627,156 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
     const res = await exec(cmd);
     if (res.errno === 0 && res.stdout) {
-      const [envRes, androidRes, kernelRes] = res.stdout
-        .split("\x1E")
-        .map((s) => s.trim());
-      currentEnv = envRes || t("error");
-      androidVersion = androidRes || "--";
-      kernelVersion = kernelRes || "--";
+        const [envRes, androidRes, kernelRes] = res.stdout
+            .split("\x1E")
+            .map((s) => s.trim());
+        currentEnv = envRes || t("error");
+        androidVersion = androidRes || "--";
+        kernelVersion = kernelRes || "--";
     } else {
-      currentEnv = t("error");
-      androidVersion = "--";
-      kernelVersion = "--";
+        currentEnv = t("error");
+        androidVersion = "--";
+        kernelVersion = "--";
     }
-  }
+}
 
-  function handleLanguageSelect(val) {
+function handleLanguageSelect(val) {
     setLocale(val);
     currentLocale = val;
     window.location.reload();
-  }
+}
 
-  // =========================
-  // Battery Stats
-  // =========================
-  let health = $state("--");
-  let temperature = $state("--");
-  let voltage = $state("--");
-  let current = $state("--");
+// =========================
+// Battery Stats
+// =========================
+let health = $state("--");
+let temperature = $state("--");
+let voltage = $state("--");
+let current = $state("--");
 
-  // =========================
-  // Daemon Status
-  // =========================
-  let lastDescStatus = null;
-  // Bumped when a start/stop/restart begins and again when it finishes.
-  let statusEpoch = 0;
-  let isRunning = $state(false);
-  let daemonPid = $state(null);
-  let isTransitioning = $state(false);
-  let statusReady = $state(false);
-  let daemonStatus = $state(t("checking"));
+// =========================
+// Daemon Status
+// =========================
+let lastDescStatus = null;
+// Bumped when a start/stop/restart begins and again when it finishes.
+let statusEpoch = 0;
+let isRunning = $state(false);
+let daemonPid = $state(null);
+let isTransitioning = $state(false);
+let statusReady = $state(false);
+let daemonStatus = $state(t("checking"));
 
-  let isDaemonBusy = $derived(
+let isDaemonBusy = $derived(
     isTransitioning || !statusReady || daemonStatus.includes("..."),
-  );
+);
 
-  let currentState = $derived(
+let currentState = $derived(
     isDaemonBusy ? "transitioning" : isRunning ? "running" : "stopped",
-  );
+);
 
-  let daemonTagLabel = $derived(
+let daemonTagLabel = $derived(
     currentState === "running" && daemonPid
-      ? `accd | PID: ${daemonPid}`
-      : "accd",
-  );
+        ? `accd | PID: ${daemonPid}`
+        : "accd",
+);
 
-  // Process info is only available while a PID is actually shown
-  let showProcessInfo = $state(load("showProcessInfo", false));
-  let canOpenProcessInfo = $derived(currentState === "running" && !!daemonPid);
+// Process info is only available while a PID is actually shown
+let showProcessInfo = $state(load("showProcessInfo", false));
+let canOpenProcessInfo = $derived(currentState === "running" && !!daemonPid);
 
-  function openProcessInfo() {
+function openProcessInfo() {
     if (canOpenProcessInfo) showProcessInfo = true;
-  }
+}
 
-  // Daemon stopped or is restarting (PID gone/changing): close the modal.
-  $effect(() => {
+// Daemon stopped or is restarting (PID gone/changing): close the modal.
+$effect(() => {
     if (statusReady && !canOpenProcessInfo) showProcessInfo = false;
-  });
+});
 
-  // Resolves to the daemon's PID when waiting for it to run, true when waiting
-  // for it to stop, false on timeout.
-  async function waitForDaemonState(
+// Resolves to the daemon's PID when waiting for it to run, true when waiting
+// for it to stop, false on timeout.
+async function waitForDaemonState(
     expected,
     timeout = 10000,
     replacedPids = null,
-  ) {
+) {
     const interval = 250;
     const attempts = Math.ceil(timeout / interval);
 
     for (let i = 0; i < attempts; i++) {
-      try {
-        const res = await exec(
-          replacedPids ? DAEMON_PIDS_CMD : DAEMON_STATUS_CMD,
-        );
+        try {
+            const res = await exec(
+                replacedPids ? DAEMON_PIDS_CMD : DAEMON_STATUS_CMD,
+            );
 
-        if (res.errno === 0) {
-          if (replacedPids) {
-            const pids = (res.stdout || "").split(/\s+/).filter(Boolean);
-            const oldStillAlive = pids.some((p) => replacedPids.includes(p));
-            const fresh = pids.filter((p) => !replacedPids.includes(p));
-            // lowest fresh PID = the daemon (higher ones would be its subshells)
-            if (fresh.length && !oldStillAlive) return parseInt(fresh[0], 10);
-          } else {
-            const out = res.stdout?.trim();
-            if (Boolean(out && out !== "0") === expected) {
-              return expected ? parseInt(out, 10) : true;
+            if (res.errno === 0) {
+                if (replacedPids) {
+                    const pids = (res.stdout || "")
+                        .split(/\s+/)
+                        .filter(Boolean);
+                    const oldStillAlive = pids.some((p) =>
+                        replacedPids.includes(p),
+                    );
+                    const fresh = pids.filter((p) => !replacedPids.includes(p));
+                    // lowest fresh PID = the daemon (higher ones would be its subshells)
+                    if (fresh.length && !oldStillAlive)
+                        return parseInt(fresh[0], 10);
+                } else {
+                    const out = res.stdout?.trim();
+                    if (Boolean(out && out !== "0") === expected) {
+                        return expected ? parseInt(out, 10) : true;
+                    }
+                }
             }
-          }
+
+            if (res.errno !== 0) {
+                console.error("Daemon status check failed:", res.stderr);
+            }
+        } catch (e) {
+            console.error("Daemon status check error:", e);
         }
 
-        if (res.errno !== 0) {
-          console.error("Daemon status check failed:", res.stderr);
+        if (i < attempts - 1) {
+            await new Promise((resolve) => setTimeout(resolve, interval));
         }
-      } catch (e) {
-        console.error("Daemon status check error:", e);
-      }
-
-      if (i < attempts - 1) {
-        await new Promise((resolve) => setTimeout(resolve, interval));
-      }
     }
 
     return false;
-  }
+}
 
-  function controlDaemon(action) {
+function controlDaemon(action) {
     if (isSectionDisabled) return;
     statusEpoch++;
     isTransitioning = true;
     daemonPid = null; // never let the old PID outlive the transition
     daemonStatus =
-      action === "stop"
-        ? t("stopping")
-        : action === "restart"
-          ? t("restarting")
-          : t("starting");
+        action === "stop"
+            ? t("stopping")
+            : action === "restart"
+              ? t("restarting")
+              : t("starting");
 
     banner.clearRestart();
 
     setTimeout(() => {
-      const runExec = async () => {
-        try {
-          let res;
+        const runExec = async () => {
+            try {
+                let res;
 
-          let oldPids = null;
-          if (action === "restart") {
-            const before = await exec(DAEMON_PIDS_CMD);
-            oldPids = (before.stdout || "").split(/\s+/).filter(Boolean);
-          }
+                let oldPids = null;
+                if (action === "restart") {
+                    const before = await exec(DAEMON_PIDS_CMD);
+                    oldPids = (before.stdout || "")
+                        .split(/\s+/)
+                        .filter(Boolean);
+                }
 
-          if (action === "stop") {
-            res = await exec(
-              "setsid nohup /dev/acca -D stop >/dev/null 2>&1 < /dev/null &",
-            );
-          } else {
-            res = await exec(`
+                if (action === "stop") {
+                    res = await exec(
+                        "setsid nohup /dev/acca -D stop >/dev/null 2>&1 < /dev/null &",
+                    );
+                } else {
+                    res = await exec(`
               ${MOVE_ACCD_SH}
               setsid nohup /dev/acca -D ${action} >/dev/null 2>&1 < /dev/null &
               sleep 0.5
@@ -785,232 +784,253 @@ SPDX-License-Identifier: GPL-3.0-or-later
               # keep retrying for ~30s in the background to catch late starts
               ( n=0; while [ $n -lt 30 ]; do sleep 1; move_accd; n=$((n + 1)); done ) >/dev/null 2>&1 &
             `);
-          }
+                }
 
-          if (res.errno !== 0) {
-            console.error(
-              `Daemon control (${action}) failed [errno ${res.errno}]:`,
-              res.stderr,
-            );
-          }
+                if (res.errno !== 0) {
+                    console.error(
+                        `Daemon control (${action}) failed [errno ${res.errno}]:`,
+                        res.stderr,
+                    );
+                }
 
-          const expected = action !== "stop";
-          // accd can take a full loop delay (10-15 s) to react to a stop
-          const timeout = 30000;
+                const expected = action !== "stop";
+                // accd can take a full loop delay (10-15 s) to react to a stop
+                const timeout = 30000;
 
-          const reached = await waitForDaemonState(expected, timeout, oldPids);
+                const reached = await waitForDaemonState(
+                    expected,
+                    timeout,
+                    oldPids,
+                );
 
-          if (reached) {
-            isRunning = expected;
-            daemonPid = expected && Number.isFinite(reached) ? reached : null;
-          }
+                if (reached) {
+                    isRunning = expected;
+                    daemonPid =
+                        expected && Number.isFinite(reached) ? reached : null;
+                }
 
-          if (!reached) {
-            console.error(
-              `Daemon did not reach the expected state after ${timeout / 1000}s (action: ${action}).`,
-            );
-          }
-        } catch (e) {
-          console.error("Daemon control error: ", e);
-        }
+                if (!reached) {
+                    console.error(
+                        `Daemon did not reach the expected state after ${timeout / 1000}s (action: ${action}).`,
+                    );
+                }
+            } catch (e) {
+                console.error("Daemon control error: ", e);
+            }
 
-        statusEpoch++; // invalidate polls that started during the transition
-        isTransitioning = false;
-        await updateStatus();
-        await syncModuleDescription(true);
-      };
-      runExec();
+            statusEpoch++; // invalidate polls that started during the transition
+            isTransitioning = false;
+            await updateStatus();
+            await syncModuleDescription(true);
+        };
+        runExec();
     }, 150);
-  }
+}
 
-  async function updateModuleDescription(status) {
+async function updateModuleDescription(status) {
     try {
-      const res = await exec(`
+        const res = await exec(`
         sed -i 's@^description=.*|@description=[accd ${status}] | 🟢 ${resumeThresh}% • ${resumeTemp}°C | 🟡 ${pauseThresh}% • ${maxTemp}°C | 🔴 ${shutdownThresh}% • ${shutdownTemp}°C |@' "${PROP_PATH}"
       `);
 
-      if (res.errno !== 0) {
-        console.error("Failed to update module description:", res.stderr);
-      }
+        if (res.errno !== 0) {
+            console.error("Failed to update module description:", res.stderr);
+        }
     } catch (e) {
-      console.error("Failed to update module description: ", e);
+        console.error("Failed to update module description: ", e);
     }
-  }
+}
 
-  async function syncModuleDescription(force = false) {
+async function syncModuleDescription(force = false) {
     const status = isRunning ? "✅" : "❌";
     if (!force && status === lastDescStatus) return; // nothing changed, skip the write
     lastDescStatus = status;
     await updateModuleDescription(status);
-  }
+}
 
-  // =========================
-  // Charging Thresholds
-  // =========================
-  let resumeThresh = $state(85);
-  let pauseThresh = $state(90);
-  let shutdownThresh = $state(5);
-  let debounceTimeout;
+// =========================
+// Charging Thresholds
+// =========================
+let resumeThresh = $state(85);
+let pauseThresh = $state(90);
+let shutdownThresh = $state(5);
+let debounceTimeout;
 
-  function handleSliderChange(type) {
+// Banner Battery
+let fillPercentage = $derived(Math.min(Math.max(pauseThresh || 0, 0), 100));
+let fluidHeight = $derived((160 * fillPercentage) / 100);
+let fluidY = $derived(170 - fluidHeight);
+
+let wavePath1 = $derived(
+    `M 10 ${fluidY} Q 30 ${fluidY - 4}, 50 ${fluidY} T 90 ${fluidY} L 90 170 L 10 170 Z`,
+);
+let wavePath2 = $derived(
+    `M 10 ${fluidY} Q 30 ${fluidY + 4}, 50 ${fluidY} T 90 ${fluidY} L 90 170 L 10 170 Z`,
+);
+
+function handleSliderChange(type) {
     cancelSliderSlide();
     if (type === "shutdown") {
-      if (shutdownThresh > 20) shutdownThresh = 20;
-      if (shutdownThresh < 0) shutdownThresh = 0;
+        if (shutdownThresh > 20) shutdownThresh = 20;
+        if (shutdownThresh < 0) shutdownThresh = 0;
 
-      if (resumeThresh <= shutdownThresh) {
-        resumeThresh = shutdownThresh + 1;
-      }
+        if (resumeThresh <= shutdownThresh) {
+            resumeThresh = shutdownThresh + 1;
+        }
 
-      if (pauseThresh <= resumeThresh) {
-        pauseThresh = resumeThresh + 1;
-        if (pauseThresh > 100) pauseThresh = 100;
-      }
+        if (pauseThresh <= resumeThresh) {
+            pauseThresh = resumeThresh + 1;
+            if (pauseThresh > 100) pauseThresh = 100;
+        }
     }
 
     if (type === "resume") {
-      if (resumeThresh < 1) resumeThresh = 1;
-      if (resumeThresh > 99) resumeThresh = 99;
+        if (resumeThresh < 1) resumeThresh = 1;
+        if (resumeThresh > 99) resumeThresh = 99;
 
-      if (pauseThresh <= resumeThresh) {
-        pauseThresh = resumeThresh + 1;
-        if (pauseThresh > 100) {
-          pauseThresh = 100;
-          resumeThresh = 99;
+        if (pauseThresh <= resumeThresh) {
+            pauseThresh = resumeThresh + 1;
+            if (pauseThresh > 100) {
+                pauseThresh = 100;
+                resumeThresh = 99;
+            }
         }
-      }
 
-      if (shutdownThresh >= resumeThresh) {
-        shutdownThresh = resumeThresh - 1;
-        if (shutdownThresh < 0) shutdownThresh = 0;
-      }
+        if (shutdownThresh >= resumeThresh) {
+            shutdownThresh = resumeThresh - 1;
+            if (shutdownThresh < 0) shutdownThresh = 0;
+        }
     }
 
     if (type === "pause") {
-      if (pauseThresh < 2) pauseThresh = 2;
-      if (pauseThresh > 100) pauseThresh = 100;
+        if (pauseThresh < 2) pauseThresh = 2;
+        if (pauseThresh > 100) pauseThresh = 100;
 
-      if (resumeThresh >= pauseThresh) {
-        resumeThresh = pauseThresh - 1;
+        if (resumeThresh >= pauseThresh) {
+            resumeThresh = pauseThresh - 1;
 
-        if (shutdownThresh >= resumeThresh) {
-          shutdownThresh = resumeThresh - 1;
-          if (shutdownThresh < 0) shutdownThresh = 0;
+            if (shutdownThresh >= resumeThresh) {
+                shutdownThresh = resumeThresh - 1;
+                if (shutdownThresh < 0) shutdownThresh = 0;
+            }
         }
-      }
     }
 
     clearTimeout(debounceTimeout);
     debounceTimeout = setTimeout(async () => {
-      const res = await exec(
-        `/dev/acca -s sc=${shutdownThresh} rc=${resumeThresh} pc=${pauseThresh}`,
-      );
-      if (res.errno === 0) {
-        await syncConfigEditor();
-        await banner.requireRestart();
-      } else {
-        console.error("Failed to update thresholds:", res.stderr);
-        await updateStatus();
-      }
+        const res = await exec(
+            `/dev/acca -s sc=${shutdownThresh} rc=${resumeThresh} pc=${pauseThresh}`,
+        );
+        if (res.errno === 0) {
+            await syncConfigEditor();
+            await banner.requireRestart();
+        } else {
+            console.error("Failed to update thresholds:", res.stderr);
+            await updateStatus();
+        }
     }, 450);
-  }
+}
 
-  // =========================
-  // Temperature Thresholds
-  // =========================
-  const TEMP_MIN = 20;
-  const TEMP_MAX = 70;
-  let resumeTemp = $state(40);
-  let maxTemp = $state(50);
-  let shutdownTemp = $state(55);
-  let tempDebounceTimeout;
+// =========================
+// Temperature Thresholds
+// =========================
+const TEMP_MIN = 20;
+const TEMP_MAX = 70;
+let resumeTemp = $state(40);
+let maxTemp = $state(50);
+let shutdownTemp = $state(55);
+let tempDebounceTimeout;
 
-  const clampTemp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  const tempPercent = (v) =>
+const clampTemp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const tempPercent = (v) =>
     clampTemp(((v - TEMP_MIN) / (TEMP_MAX - TEMP_MIN)) * 100, 0, 100);
 
-  function handleTempSliderChange(type) {
+function handleTempSliderChange(type) {
     cancelSliderSlide();
     if (type === "resume") {
-      resumeTemp = clampTemp(resumeTemp, TEMP_MIN, TEMP_MAX - 2);
-      if (maxTemp <= resumeTemp) maxTemp = resumeTemp + 1;
-      if (shutdownTemp <= maxTemp) shutdownTemp = maxTemp + 1;
+        resumeTemp = clampTemp(resumeTemp, TEMP_MIN, TEMP_MAX - 2);
+        if (maxTemp <= resumeTemp) maxTemp = resumeTemp + 1;
+        if (shutdownTemp <= maxTemp) shutdownTemp = maxTemp + 1;
     }
 
     if (type === "max") {
-      maxTemp = clampTemp(maxTemp, TEMP_MIN + 1, TEMP_MAX - 1);
-      if (resumeTemp >= maxTemp) resumeTemp = maxTemp - 1;
-      if (shutdownTemp <= maxTemp) shutdownTemp = maxTemp + 1;
+        maxTemp = clampTemp(maxTemp, TEMP_MIN + 1, TEMP_MAX - 1);
+        if (resumeTemp >= maxTemp) resumeTemp = maxTemp - 1;
+        if (shutdownTemp <= maxTemp) shutdownTemp = maxTemp + 1;
     }
 
     if (type === "shutdown") {
-      shutdownTemp = clampTemp(shutdownTemp, TEMP_MIN + 2, TEMP_MAX);
-      if (maxTemp >= shutdownTemp) maxTemp = shutdownTemp - 1;
-      if (resumeTemp >= maxTemp) resumeTemp = maxTemp - 1;
+        shutdownTemp = clampTemp(shutdownTemp, TEMP_MIN + 2, TEMP_MAX);
+        if (maxTemp >= shutdownTemp) maxTemp = shutdownTemp - 1;
+        if (resumeTemp >= maxTemp) resumeTemp = maxTemp - 1;
     }
 
     clearTimeout(tempDebounceTimeout);
     tempDebounceTimeout = setTimeout(async () => {
-      const res = await exec(
-        `/dev/acca -s mt=${maxTemp} rt=${resumeTemp} st=${shutdownTemp}`,
-      );
-      if (res.errno === 0) {
-        await syncConfigEditor();
-        await banner.requireRestart();
-      } else {
-        console.error("Failed to update temperature thresholds:", res.stderr);
-        await updateStatus();
-      }
+        const res = await exec(
+            `/dev/acca -s mt=${maxTemp} rt=${resumeTemp} st=${shutdownTemp}`,
+        );
+        if (res.errno === 0) {
+            await syncConfigEditor();
+            await banner.requireRestart();
+        } else {
+            console.error(
+                "Failed to update temperature thresholds:",
+                res.stderr,
+            );
+            await updateStatus();
+        }
     }, 450);
-  }
+}
 
-  // =========================
-  // Charging Switch
-  // =========================
-  let currentSwitch = $state("");
-  let availableSwitches = $state([]);
-  let switchesLoaded = $state(false);
-  let isSavingSwitch = $state(false);
-  let manualSwitchInput = $state("");
-  let fo = $state(false);
-  let testAllState = $state(load("testAllState", "idle")); // 'idle' | 'running' | 'done'
-  let testAllLogs = $state(load("testAllLogs", t("initializingTest")));
-  let testAllPid = $state(load("testAllPid", ""));
-  let testWasRunning = $state(load("testWasRunning", false));
-  let testAllInterval = null;
-  let testAllPolling = false;
-  let testAllContainer = $state();
-  let switchCardRef = $state();
-  let showSwitchModal = $state(load("showSwitchModal", false));
+// =========================
+// Charging Switch
+// =========================
+let currentSwitch = $state("");
+let availableSwitches = $state([]);
+let switchesLoaded = $state(false);
+let isSavingSwitch = $state(false);
+let manualSwitchInput = $state("");
+let fo = $state(false);
+let testAllState = $state(load("testAllState", "idle")); // 'idle' | 'running' | 'done'
+let testAllLogs = $state(load("testAllLogs", t("initializingTest")));
+let testAllPid = $state(load("testAllPid", ""));
+let testWasRunning = $state(load("testWasRunning", false));
+let testAllInterval = null;
+let testAllPolling = false;
+let testAllContainer = $state();
+let showSwitchModal = $state(load("showSwitchModal", false));
 
-  // A restored switch modal has nothing to show until the list is loaded; if the
-  // list turns out empty, clear the flag so it can't pop open later.
-  $effect(() => {
+// A restored switch modal has nothing to show until the list is loaded; if the
+// list turns out empty, clear the flag so it can't pop open later.
+$effect(() => {
     if (switchesLoaded && availableSwitches.length === 0)
-      showSwitchModal = false;
-  });
-  let isPlugged = $state(false);
-  let isAutoSelecting = $state(false);
-  let lastTestingSw = 0;
-  let unpluggedPolls = 0;
-  let unplugStreak = 0;
+        showSwitchModal = false;
+});
+let isPlugged = $state(false);
+let isAutoSelecting = $state(false);
+let lastTestingSw = 0;
+let unpluggedPolls = 0;
+let unplugStreak = 0;
 
-  let matchingSwitches = $derived(
+let isCharging = $derived(isPlugged && currentRaw !== null && currentRaw > 0);
+
+let matchingSwitches = $derived(
     availableSwitches.some((sw) => sw.value === currentSwitch),
-  );
-  let isSectionDisabled = $derived(testAllState === "running");
+);
+let isSectionDisabled = $derived(testAllState === "running");
 
-  let switchBannerMode = $derived.by(() => {
+let switchBannerMode = $derived.by(() => {
     if (
-      !statusReady ||
-      initialLoad ||
-      !switchesLoaded ||
-      isSectionDisabled ||
-      isSaving ||
-      isResetting ||
-      isSavingSwitch
+        !statusReady ||
+        initialLoad ||
+        !switchesLoaded ||
+        isSectionDisabled ||
+        isSaving ||
+        isResetting ||
+        isSavingSwitch
     )
-      return null;
+        return null;
 
     // Suppress switch banners while a daemon restart is pending
     if (banner.items.some((b) => b.id === "restart")) return null;
@@ -1020,164 +1040,164 @@ SPDX-License-Identifier: GPL-3.0-or-later
     const hasWorking = availableSwitches.length > 0;
 
     if (isRunning || isTransitioning) {
-      // Must be plugged in to be detecting; ignores stale test files on disk when unplugged
-      if (isPlugged && isAutoSelecting && unpluggedPolls < 3)
-        return "detecting";
-      if (isPlugged) return "waiting";
+        // Must be plugged in to be detecting; ignores stale test files on disk when unplugged
+        if (isPlugged && isAutoSelecting && unpluggedPolls < 3)
+            return "detecting";
+        if (isPlugged) return "waiting";
     } else if (isPlugged && !hasWorking) {
-      return "stopped"; // nothing known yet: Test All is the way forward
+        return "stopped"; // nothing known yet: Test All is the way forward
     }
 
     return hasWorking ? "select" : "none";
-  });
+});
 
-  let noSwitch = $derived(
+let noSwitch = $derived(
     statusReady &&
-      !initialLoad &&
-      (currentSwitch === "" || currentSwitch === "Automatic"),
-  );
+        !initialLoad &&
+        (currentSwitch === "" || currentSwitch === "Automatic"),
+);
 
-  const manualSwitchValue = (input) => {
+const manualSwitchValue = (input) => {
     const base = input.trim().replace(/\s*--$/, "");
     return base ? `${base} --` : "";
-  };
+};
 
-  const withoutExtraSpaces = (v) => v.trim().replace(/\s+/g, " ");
+const withoutExtraSpaces = (v) => v.trim().replace(/\s+/g, " ");
 
-  // True when Manual Override already matches the switch in effect
-  let manualUnchanged = $derived(
+// True when Manual Override already matches the switch in effect
+let manualUnchanged = $derived(
     !!manualSwitchValue(manualSwitchInput) &&
-      withoutExtraSpaces(manualSwitchValue(manualSwitchInput)) ===
-        withoutExtraSpaces(currentSwitch),
-  );
+        withoutExtraSpaces(manualSwitchValue(manualSwitchInput)) ===
+            withoutExtraSpaces(currentSwitch),
+);
 
-  async function handleSelectSwitch(value) {
+async function handleSelectSwitch(value) {
     if (value === currentSwitch) {
-      toast.info(t("switchAlreadySelected"));
-      return;
+        toast.info(t("switchAlreadySelected"));
+        return;
     }
     currentSwitch = value;
     await saveChargingSwitch();
-  }
+}
 
-  async function loadChargingSwitches() {
+async function loadChargingSwitches() {
     const res = await exec("/dev/acca -ss::");
     const output = (res.stdout || "") + (res.stderr || "");
     switchesLoaded = true;
 
     if (res.errno !== 0 && !output.includes("No such file or directory")) {
-      console.error(
-        `acca -ss:: failed [errno: ${res.errno}]:`,
-        res.stderr || output,
-      );
+        console.error(
+            `acca -ss:: failed [errno: ${res.errno}]:`,
+            res.stderr || output,
+        );
     }
 
     // Check if working-switches.log is missing or if output is empty
     if (output.includes("No such file or directory") || !res.stdout) {
-      availableSwitches = [];
-      return;
+        availableSwitches = [];
+        return;
     }
 
     const lines = res.stdout.split("\n");
     availableSwitches = lines
-      .map((line) => {
-        const raw = line.trim();
-        if (!raw) return null;
+        .map((line) => {
+            const raw = line.trim();
+            if (!raw) return null;
 
-        // Matches standard format: "1) [i] battery/..."
-        let match = raw.match(/^\s*\d+\)\s*\[([id])\]\s+(.*)$/);
-        if (match) {
-          return {
-            type: match[1],
-            value: match[2].trim(),
-            label: `${match[2].trim()} [${match[1].toUpperCase()}] — ${match[1] === "i" ? t("idleModeSupported") : t("disableOnly")}`,
-          };
-        }
+            // Matches standard format: "1) [i] battery/..."
+            let match = raw.match(/^\s*\d+\)\s*\[([id])\]\s+(.*)$/);
+            if (match) {
+                return {
+                    type: match[1],
+                    value: match[2].trim(),
+                    label: `${match[2].trim()} [${match[1].toUpperCase()}] — ${match[1] === "i" ? t("idleModeSupported") : t("disableOnly")}`,
+                };
+            }
 
-        // Matches bracket format: "[i] battery/..."
-        match = raw.match(/^\[([id])\]\s+(.*)$/);
-        if (match) {
-          return {
-            type: match[1],
-            value: match[2].trim(),
-            label: `${match[2].trim()} [${match[1].toUpperCase()}] — ${match[1] === "i" ? t("idleModeSupported") : t("disableOnly")}`,
-          };
-        }
+            // Matches bracket format: "[i] battery/..."
+            match = raw.match(/^\[([id])\]\s+(.*)$/);
+            if (match) {
+                return {
+                    type: match[1],
+                    value: match[2].trim(),
+                    label: `${match[2].trim()} [${match[1].toUpperCase()}] — ${match[1] === "i" ? t("idleModeSupported") : t("disableOnly")}`,
+                };
+            }
 
-        return { type: "?", value: raw, label: raw };
-      })
-      .filter((sw) => sw && sw.value.trim().length > 0);
-  }
+            return { type: "?", value: raw, label: raw };
+        })
+        .filter((sw) => sw && sw.value.trim().length > 0);
+}
 
-  async function saveChargingSwitch() {
+async function saveChargingSwitch() {
     isSavingSwitch = true;
 
     try {
-      const valToSet =
-        currentSwitch === "Automatic" ? '""' : `"${currentSwitch}"`;
+        const valToSet =
+            currentSwitch === "Automatic" ? '""' : `"${currentSwitch}"`;
 
-      const res = await exec(`/dev/acca -s s=${valToSet}`);
+        const res = await exec(`/dev/acca -s s=${valToSet}`);
 
-      if (res.errno === 0) {
-        await banner.requireRestart();
-        await updateStatus();
-        await syncConfigEditor();
-        toast.success(t("chargingSwitchUpdated"));
-        await yieldToUI();
-      } else {
-        console.error("Failed to update charging switch:", res.stderr);
-        toast.error(t("failedUpdateChargingSwitch"));
-      }
+        if (res.errno === 0) {
+            await banner.requireRestart();
+            await updateStatus();
+            await syncConfigEditor();
+            toast.success(t("chargingSwitchUpdated"));
+            await yieldToUI();
+        } else {
+            console.error("Failed to update charging switch:", res.stderr);
+            toast.error(t("failedUpdateChargingSwitch"));
+        }
     } catch (e) {
-      console.error("Error saving charging switch:", e);
-      toast.error(t("errorUpdatingChargingSwitch"));
+        console.error("Error saving charging switch:", e);
+        toast.error(t("errorUpdatingChargingSwitch"));
     } finally {
-      isSavingSwitch = false;
+        isSavingSwitch = false;
     }
-  }
+}
 
-  async function applyManualSwitch() {
+async function applyManualSwitch() {
     // Appends " --" if the user didn't, which disables the automated fallback process
     const value = manualSwitchValue(manualSwitchInput);
     if (!value || isSavingSwitch || manualUnchanged) return;
 
     isSavingSwitch = true; // keeps the status poll from overwriting currentSwitch mid-save
     try {
-      const res = await exec(`/dev/acca -s s="${value}"`);
-      if (res.errno === 0) {
-        currentSwitch = value;
-        toast.success(t("manualSwitchApplied"));
-        await updateStatus();
-        await syncConfigEditor();
-        await banner.requireRestart();
-        await yieldToUI();
-      } else {
-        console.error(
-          "Error applying manual charging switch: ",
-          res.stderr || "Unknown error",
-        );
-        toast.error(t("failedApplyManualSwitch"));
-      }
+        const res = await exec(`/dev/acca -s s="${value}"`);
+        if (res.errno === 0) {
+            currentSwitch = value;
+            toast.success(t("manualSwitchApplied"));
+            await updateStatus();
+            await syncConfigEditor();
+            await banner.requireRestart();
+            await yieldToUI();
+        } else {
+            console.error(
+                "Error applying manual charging switch: ",
+                res.stderr || "Unknown error",
+            );
+            toast.error(t("failedApplyManualSwitch"));
+        }
     } catch (e) {
-      console.error("Error applying manual charging switch:", e);
-      toast.error(t("failedApplyManualSwitch"));
+        console.error("Error applying manual charging switch:", e);
+        toast.error(t("failedApplyManualSwitch"));
     } finally {
-      isSavingSwitch = false;
+        isSavingSwitch = false;
     }
-  }
+}
 
-  function stopTestAllPolling() {
+function stopTestAllPolling() {
     clearInterval(testAllInterval);
     testAllInterval = null;
-  }
+}
 
-  function startTestAllPolling() {
+function startTestAllPolling() {
     stopTestAllPolling();
     testAllInterval = setInterval(pollTestAll, 2000);
     pollTestAll();
-  }
+}
 
-  async function killTestAll(pid) {
+async function killTestAll(pid) {
     await exec(`
     [ -n "${pid}" ] && kill -TERM -- -${pid} 2>/dev/null
     i=0
@@ -1195,107 +1215,107 @@ SPDX-License-Identifier: GPL-3.0-or-later
     rm -f ${ACC_RUNTIME_DIR}/.testingsw
     rm -f ${TEST_LOG} ${TEST_HB}
   `);
-  }
+}
 
-  async function restoreDaemonAfterTest() {
+async function restoreDaemonAfterTest() {
     const wasRunning = testWasRunning;
     testWasRunning = false;
     if (wasRunning)
-      controlDaemon("start"); // also moves accd to the root cgroup
+        controlDaemon("start"); // also moves accd to the root cgroup
     else await updateStatus();
-  }
+}
 
-  async function pollTestAll() {
+async function pollTestAll() {
     if (testAllPolling) return;
     testAllPolling = true;
     try {
-      // touch = heartbeat for the watchdog
-      const logRes = await exec(
-        `touch ${TEST_HB}; cat ${TEST_LOG} 2>/dev/null`,
-      );
-      if (logRes.errno < 0) {
-        console.error(
-          `Log read bridge error [errno: ${logRes.errno}]:`,
-          logRes.stderr,
+        // touch = heartbeat for the watchdog
+        const logRes = await exec(
+            `touch ${TEST_HB}; cat ${TEST_LOG} 2>/dev/null`,
         );
-      }
-
-      if (logRes.stdout && logRes.stdout !== testAllLogs) {
-        const isNearBottom = testAllContainer
-          ? testAllContainer.scrollHeight -
-              testAllContainer.scrollTop -
-              testAllContainer.clientHeight <
-            50
-          : true;
-
-        testAllLogs = logRes.stdout;
-        await tick();
-        if (testAllContainer && isNearBottom) {
-          testAllContainer.scrollTop = testAllContainer.scrollHeight;
+        if (logRes.errno < 0) {
+            console.error(
+                `Log read bridge error [errno: ${logRes.errno}]:`,
+                logRes.stderr,
+            );
         }
-      }
 
-      const pidCheck = await exec(`
+        if (logRes.stdout && logRes.stdout !== testAllLogs) {
+            const isNearBottom = testAllContainer
+                ? testAllContainer.scrollHeight -
+                      testAllContainer.scrollTop -
+                      testAllContainer.clientHeight <
+                  50
+                : true;
+
+            testAllLogs = logRes.stdout;
+            await tick();
+            if (testAllContainer && isNearBottom) {
+                testAllContainer.scrollTop = testAllContainer.scrollHeight;
+            }
+        }
+
+        const pidCheck = await exec(`
   ${PLUG_SH}
   kill -0 ${testAllPid} 2>/dev/null && echo alive
   plugged "online present" && echo plugged
 `);
-      if (pidCheck.errno < 0) {
-        console.error(
-          `PID check bridge error [errno: ${pidCheck.errno}]:`,
-          pidCheck.stderr,
-        );
-      }
-
-      if (!pidCheck.stdout.includes("alive")) {
-        stopTestAllPolling();
-        const last = await exec(
-          `cat ${TEST_LOG} 2>/dev/null; rm -f ${TEST_LOG} ${TEST_HB}`,
-        );
-        if (last.stdout) testAllLogs = last.stdout;
-        testAllState = "done";
-        await loadChargingSwitches();
-        toast.success(t("testAllFinished"));
-        await restoreDaemonAfterTest();
-        return;
-      }
-
-      // Charger monitor
-      if (TEST_CHECK_CHARGER) {
-        unplugStreak = pidCheck.stdout.includes("plugged")
-          ? 0
-          : unplugStreak + 1;
-        if (unplugStreak >= TEST_UNPLUG_POLLS) {
-          unplugStreak = 0;
-          stopTestAllPolling();
-          await killTestAll(testAllPid);
-          testAllState = "idle";
-          toast.error(t("chargerDisconnectedTestStopped"));
-          await restoreDaemonAfterTest();
+        if (pidCheck.errno < 0) {
+            console.error(
+                `PID check bridge error [errno: ${pidCheck.errno}]:`,
+                pidCheck.stderr,
+            );
         }
-      }
+
+        if (!pidCheck.stdout.includes("alive")) {
+            stopTestAllPolling();
+            const last = await exec(
+                `cat ${TEST_LOG} 2>/dev/null; rm -f ${TEST_LOG} ${TEST_HB}`,
+            );
+            if (last.stdout) testAllLogs = last.stdout;
+            testAllState = "done";
+            await loadChargingSwitches();
+            toast.success(t("testAllFinished"));
+            await restoreDaemonAfterTest();
+            return;
+        }
+
+        // Charger monitor
+        if (TEST_CHECK_CHARGER) {
+            unplugStreak = pidCheck.stdout.includes("plugged")
+                ? 0
+                : unplugStreak + 1;
+            if (unplugStreak >= TEST_UNPLUG_POLLS) {
+                unplugStreak = 0;
+                stopTestAllPolling();
+                await killTestAll(testAllPid);
+                testAllState = "idle";
+                toast.error(t("chargerDisconnectedTestStopped"));
+                await restoreDaemonAfterTest();
+            }
+        }
     } finally {
-      testAllPolling = false;
+        testAllPolling = false;
     }
-  }
+}
 
-  async function handleTestAll() {
+async function handleTestAll() {
     if (testAllState === "idle") {
-      // Is any power source connected? (dc / pc_port / usb / wireless)
-      if (TEST_CHECK_CHARGER) {
-        const plug = await exec(`${PLUG_SH} plugged online && echo yes`);
-        if (!plug.stdout.includes("yes")) {
-          toast.error(t("noChargerForTestAll"));
-          return;
+        // Is any power source connected? (dc / pc_port / usb / wireless)
+        if (TEST_CHECK_CHARGER) {
+            const plug = await exec(`${PLUG_SH} plugged online && echo yes`);
+            if (!plug.stdout.includes("yes")) {
+                toast.error(t("noChargerForTestAll"));
+                return;
+            }
         }
-      }
 
-      unplugStreak = 0;
-      testWasRunning = isRunning;
-      testAllState = "running";
-      testAllLogs = `${t("testRunningCommand")}\n${t("testDurationNotice")}\n\n`;
+        unplugStreak = 0;
+        testWasRunning = isRunning;
+        testAllState = "running";
+        testAllLogs = `${t("testRunningCommand")}\n${t("testDurationNotice")}\n\n`;
 
-      const res = await exec(`
+        const res = await exec(`
       : > ${TEST_LOG}
       rm -f ${TEST_KILLED}
       touch ${TEST_HB}
@@ -1324,74 +1344,74 @@ SPDX-License-Identifier: GPL-3.0-or-later
       echo $TPID
     `);
 
-      if (res.errno !== 0 || !res.stdout) {
-        console.error(
-          `Failed to start background test process [errno: ${res.errno}]:`,
-          res.stderr || "No PID returned",
-        );
-        testAllPid = "";
-        testAllState = "idle";
-        return;
-      }
-
-      testAllPid = res.stdout.trim();
-
-      await tick();
-      setTimeout(() => {
-        if (testAllContainer) {
-          scrollCardIntoView(testAllContainer);
+        if (res.errno !== 0 || !res.stdout) {
+            console.error(
+                `Failed to start background test process [errno: ${res.errno}]:`,
+                res.stderr || "No PID returned",
+            );
+            testAllPid = "";
+            testAllState = "idle";
+            return;
         }
-      }, 320);
 
-      startTestAllPolling();
+        testAllPid = res.stdout.trim();
+
+        await tick();
+        setTimeout(() => {
+            if (testAllContainer) {
+                scrollCardIntoView(testAllContainer);
+            }
+        }, 320);
+
+        startTestAllPolling();
     } else if (testAllState === "running") {
-      stopTestAllPolling();
-      await killTestAll(testAllPid);
-      testAllState = "idle";
-      toast.warning(t("testAllCancelled"));
-      await restoreDaemonAfterTest();
+        stopTestAllPolling();
+        await killTestAll(testAllPid);
+        testAllState = "idle";
+        toast.warning(t("testAllCancelled"));
+        await restoreDaemonAfterTest();
     } else if (testAllState === "done") {
-      testAllState = "idle";
+        testAllState = "idle";
     }
-  }
+}
 
-  $effect(() => {
+$effect(() => {
     if (matchingSwitches) {
-      manualSwitchInput = "";
+        manualSwitchInput = "";
     }
-  });
+});
 
-  // =========================
-  // Reset Battery Stats
-  // =========================
-  let rbsp = $state(false);
-  let rbspl = $state(false);
-  let rbsu = $state(false);
+// =========================
+// Reset Battery Stats
+// =========================
+let rbsp = $state(false);
+let rbspl = $state(false);
+let rbsu = $state(false);
 
-  // =========================
-  // Idle Mode
-  // =========================
-  let aiapc = $state(true);
-  let pbim = $state(true);
-  let om = $state(true);
-  let showAppModal = $state(load("showAppModal", false));
-  let showSystemApps = $state(load("showSystemApps", false));
-  let searchQuery = $state(load("searchQuery", ""));
-  let userAppsList = $state(load("userAppsList", []));
-  let systemAppsList = $state(load("systemAppsList", []));
-  let selectedApps = $state(load("selectedApps", []));
-  let idleApps = $state([]);
-  let idleAppsModal;
+// =========================
+// Idle Mode
+// =========================
+let aiapc = $state(true);
+let pbim = $state(true);
+let om = $state(true);
+let showAppModal = $state(load("showAppModal", false));
+let showSystemApps = $state(load("showSystemApps", false));
+let searchQuery = $state(load("searchQuery", ""));
+let userAppsList = $state(load("userAppsList", []));
+let systemAppsList = $state(load("systemAppsList", []));
+let selectedApps = $state(load("selectedApps", []));
+let idleApps = $state([]);
+let idleAppsModal;
 
-  async function saveIdleApps() {
+async function saveIdleApps() {
     const isUnchanged =
-      idleApps.length === selectedApps.length &&
-      idleApps.every((app) => selectedApps.includes(app));
+        idleApps.length === selectedApps.length &&
+        idleApps.every((app) => selectedApps.includes(app));
 
     if (isUnchanged) {
-      showAppModal = false;
-      toast.info(t("noChangesToApply"));
-      return;
+        showAppModal = false;
+        toast.info(t("noChangesToApply"));
+        return;
     }
 
     idleApps = [...selectedApps];
@@ -1400,130 +1420,128 @@ SPDX-License-Identifier: GPL-3.0-or-later
     const appString = idleApps.length > 0 ? idleApps.join(",") : '""';
     const res = await exec(`/dev/acca -s ia=${appString}`);
     if (res.errno === 0) {
-      await syncConfigEditor();
-      await banner.requireRestart();
+        await syncConfigEditor();
+        await banner.requireRestart();
     } else {
-      console.error("Failed to update idle apps: ", res.stderr);
-      toast.error(t("failedUpdateIdleApps"));
+        console.error("Failed to update idle apps: ", res.stderr);
+        toast.error(t("failedUpdateIdleApps"));
     }
-  }
+}
 
-  async function openIdleAppsModal() {
+async function openIdleAppsModal() {
     selectedApps = [...idleApps];
     searchQuery = "";
     showAppModal = true;
     showSystemApps = false;
 
     await idleAppsModal?.prepare();
-  }
+}
 
-  // =========================
-  // Config Editor
-  // =========================
-  const HISTORY_LIMIT = 50;
-  const wasEditorOpen = load("isEditorOpen", false);
-  let configText = $state(load("configText", ""));
-  let originalConfigText = $state(load("originalConfigText", ""));
-  // svelte-ignore state_referenced_locally
-  let keepRestoredEdits = configText !== originalConfigText;
-  let isConfigSearchOpen = $state(load("isConfigSearchOpen", false));
-  let configSearchQuery = $state(load("configSearchQuery", ""));
-  let configMatchIndex = $state(load("configMatchIndex", 0));
-  let isEditorOpen = $state(false);
-  let isSaving = $state(false);
-  let saveButtonText = $state(t("save"));
-  let isResetting = $state(false);
-  let resetButtonText = $state(t("reset"));
-  let editorContainer = $state();
-  let editorScroller = $state();
-  let prevConfigQuery;
-  let prevOriginalConfig;
-  // svelte-ignore state_referenced_locally
-  let configHistory = $state.raw(load("configHistory", [configText]));
-  let configHistoryIndex = $state(load("configHistoryIndex", 0));
-  let historyTimer;
+// =========================
+// Config Editor
+// =========================
+const HISTORY_LIMIT = 50;
+const wasEditorOpen = load("isEditorOpen", false);
+let configText = $state(load("configText", ""));
+let originalConfigText = $state(load("originalConfigText", ""));
+// svelte-ignore state_referenced_locally
+let keepRestoredEdits = configText !== originalConfigText;
+let isConfigSearchOpen = $state(load("isConfigSearchOpen", false));
+let configSearchQuery = $state(load("configSearchQuery", ""));
+let configMatchIndex = $state(load("configMatchIndex", 0));
+let isEditorOpen = $state(false);
+let isSaving = $state(false);
+let saveButtonText = $state(t("save"));
+let isResetting = $state(false);
+let resetButtonText = $state(t("reset"));
+let editorContainer = $state();
+let editorScroller = $state();
+let prevConfigQuery;
+let prevOriginalConfig;
+// svelte-ignore state_referenced_locally
+let configHistory = $state.raw(load("configHistory", [configText]));
+let configHistoryIndex = $state(load("configHistoryIndex", 0));
+let historyTimer;
 
-  let isConfigDirty = $derived(configText !== originalConfigText);
-  let configCountLabel = $derived.by(() => {
+let isConfigDirty = $derived(configText !== originalConfigText);
+let configCountLabel = $derived.by(() => {
     if (!configSearchQuery) return "";
     const n = configMatches().length;
     return n > 0 ? `${configMatchIndex + 1}/${n}` : t("noMatches");
-  });
-  let configMatches = $derived(() =>
-    findMatches(configText, configSearchQuery),
-  );
-  let highlightedConfigContent = $derived(
+});
+let configMatches = $derived(() => findMatches(configText, configSearchQuery));
+let highlightedConfigContent = $derived(
     getHighlightedConfig(configText, configMatches(), configMatchIndex),
-  );
-  let canUndo = $derived(
+);
+let canUndo = $derived(
     configHistoryIndex > 0 || configText !== configHistory[configHistoryIndex],
-  );
-  let canRedo = $derived(
+);
+let canRedo = $derived(
     configHistoryIndex < configHistory.length - 1 &&
-      configText === configHistory[configHistoryIndex],
-  );
+        configText === configHistory[configHistoryIndex],
+);
 
-  function commitHistory() {
+function commitHistory() {
     clearTimeout(historyTimer);
     if (configText === configHistory[configHistoryIndex]) return;
     const next = [
-      ...configHistory.slice(0, configHistoryIndex + 1),
-      configText,
+        ...configHistory.slice(0, configHistoryIndex + 1),
+        configText,
     ].slice(-HISTORY_LIMIT);
     configHistory = next;
     configHistoryIndex = next.length - 1;
-  }
+}
 
-  function recordEdit() {
+function recordEdit() {
     clearTimeout(historyTimer);
     historyTimer = setTimeout(commitHistory, 400);
-  }
+}
 
-  function undoConfig() {
+function undoConfig() {
     commitHistory();
     if (configHistoryIndex > 0) {
-      configHistoryIndex -= 1;
-      configText = configHistory[configHistoryIndex];
+        configHistoryIndex -= 1;
+        configText = configHistory[configHistoryIndex];
     }
-  }
+}
 
-  function redoConfig() {
+function redoConfig() {
     if (configHistoryIndex < configHistory.length - 1) {
-      configHistoryIndex += 1;
-      configText = configHistory[configHistoryIndex];
+        configHistoryIndex += 1;
+        configText = configHistory[configHistoryIndex];
     }
-  }
+}
 
-  function resetHistory() {
+function resetHistory() {
     clearTimeout(historyTimer);
     configHistory = [configText];
     configHistoryIndex = 0;
-  }
+}
 
-  async function toggleEditor() {
+async function toggleEditor() {
     isEditorOpen = !isEditorOpen;
 
     if (isEditorOpen) {
-      const res = await exec(`cat ${CONFIG_PATH} 2>/dev/null`);
-      configText = res.stdout || "";
-      originalConfigText = configText;
-      resetHistory();
+        const res = await exec(`cat ${CONFIG_PATH} 2>/dev/null`);
+        configText = res.stdout || "";
+        originalConfigText = configText;
+        resetHistory();
 
-      await tick();
-      setTimeout(() => scrollCardIntoView(editorContainer), 320);
+        await tick();
+        setTimeout(() => scrollCardIntoView(editorContainer), 320);
     } else {
-      isConfigSearchOpen = false;
-      configSearchQuery = "";
-      resetHistory();
+        isConfigSearchOpen = false;
+        configSearchQuery = "";
+        resetHistory();
     }
-  }
+}
 
-  async function saveRawConfig() {
+async function saveRawConfig() {
     if (isSaving) return;
 
     if (!isConfigDirty) {
-      toast.info(t("noChangesToSave"));
-      return;
+        toast.info(t("noChangesToSave"));
+        return;
     }
 
     isSaving = true;
@@ -1532,406 +1550,410 @@ SPDX-License-Identifier: GPL-3.0-or-later
     await yieldToUI();
 
     try {
-      const sanitizedText = configText.replace(/'/g, "'\\''");
-      const res = await exec(`echo '${sanitizedText}' > ${CONFIG_PATH}`);
-      if (res.errno === 0) {
-        await banner.requireRestart();
-        initialLoad = true;
-        await updateStatus();
+        const sanitizedText = configText.replace(/'/g, "'\\''");
+        const res = await exec(`echo '${sanitizedText}' > ${CONFIG_PATH}`);
+        if (res.errno === 0) {
+            await banner.requireRestart();
+            initialLoad = true;
+            await updateStatus();
 
-        originalConfigText = configText;
-        saveButtonText = t("saved");
-      } else {
-        console.error("Failed to save config:", res.stderr);
-        toast.error(t("failedSaveConfig"));
+            originalConfigText = configText;
+            saveButtonText = t("saved");
+        } else {
+            console.error("Failed to save config:", res.stderr);
+            toast.error(t("failedSaveConfig"));
+            saveButtonText = t("errorSaving");
+        }
+    } catch (e) {
+        console.error("Failed to save config: ", e);
+        toast.error(t("errorSavingConfig"));
         saveButtonText = t("errorSaving");
-      }
-    } catch (e) {
-      console.error("Failed to save config: ", e);
-      toast.error(t("errorSavingConfig"));
-      saveButtonText = t("errorSaving");
     } finally {
-      setTimeout(() => {
-        saveButtonText = t("save");
-        isSaving = false;
-      }, 2000);
+        setTimeout(() => {
+            saveButtonText = t("save");
+            isSaving = false;
+        }, 2000);
     }
-  }
+}
 
-  async function isConfigDefault() {
+async function isConfigDefault() {
     try {
-      const defaultCfgRes = await exec(
-        `cat ${DEFAULT_CONFIG_PATH} 2>/dev/null`,
-      );
-      const currentCfgRes = await exec(`cat ${CONFIG_PATH} 2>/dev/null`);
+        const defaultCfgRes = await exec(
+            `cat ${DEFAULT_CONFIG_PATH} 2>/dev/null`,
+        );
+        const currentCfgRes = await exec(`cat ${CONFIG_PATH} 2>/dev/null`);
 
-      const normalize = (str) => (str || "").replace(/\(\s+\)/g, "()").trim();
+        const normalize = (str) => (str || "").replace(/\(\s+\)/g, "()").trim();
 
-      const defaultText = normalize(defaultCfgRes.stdout);
-      const currentText = normalize(currentCfgRes.stdout);
+        const defaultText = normalize(defaultCfgRes.stdout);
+        const currentText = normalize(currentCfgRes.stdout);
 
-      return Boolean(defaultText && currentText && defaultText === currentText);
+        return Boolean(
+            defaultText && currentText && defaultText === currentText,
+        );
     } catch (e) {
-      console.error("Error comparing config files:", e);
-      return false;
+        console.error("Error comparing config files:", e);
+        return false;
     }
-  }
+}
 
-  async function resetConfig() {
+async function resetConfig() {
     if (await isConfigDefault()) {
-      toast.info(t("configAlreadyDefault"));
-      return;
+        toast.info(t("configAlreadyDefault"));
+        return;
     }
 
     await toast.confirm(t("confirmResetConfig"), {
-      action: async () => {
-        isResetting = true;
-        resetButtonText = t("resetting");
+        action: async () => {
+            isResetting = true;
+            resetButtonText = t("resetting");
 
-        await tick();
-        await yieldToUI();
+            await tick();
+            await yieldToUI();
 
-        try {
-          const res = await exec("/dev/acca -sr");
-          if (res.errno !== 0) {
-            console.error("acca -sr failed:", res.stderr);
-          }
+            try {
+                const res = await exec("/dev/acca -sr");
+                if (res.errno !== 0) {
+                    console.error("acca -sr failed:", res.stderr);
+                }
 
-          if (await isConfigDefault()) {
-            await banner.clearRestart();
-            await loadChargingSwitches();
+                if (await isConfigDefault()) {
+                    await banner.clearRestart();
+                    await loadChargingSwitches();
 
-            const cfgRes = await exec(`cat ${CONFIG_PATH} 2>/dev/null`);
-            configText = cfgRes.stdout || "";
-            originalConfigText = configText;
+                    const cfgRes = await exec(`cat ${CONFIG_PATH} 2>/dev/null`);
+                    configText = cfgRes.stdout || "";
+                    originalConfigText = configText;
 
-            initialLoad = true;
-            await updateStatus();
-            controlDaemon("restart");
+                    initialLoad = true;
+                    await updateStatus();
+                    controlDaemon("restart");
 
-            resetButtonText = t("resetDone");
-          } else {
-            toast.error(t("failedResetConfig"));
-            resetButtonText = t("errorResetting");
-          }
-        } catch (e) {
-          console.error("Error resetting config:", e);
-          toast.error(t("errorResetConfig"));
-          resetButtonText = t("errorResetting");
-        } finally {
-          setTimeout(() => {
-            resetButtonText = t("reset");
-            isResetting = false;
-          }, 2000);
-        }
-      },
+                    resetButtonText = t("resetDone");
+                } else {
+                    toast.error(t("failedResetConfig"));
+                    resetButtonText = t("errorResetting");
+                }
+            } catch (e) {
+                console.error("Error resetting config:", e);
+                toast.error(t("errorResetConfig"));
+                resetButtonText = t("errorResetting");
+            } finally {
+                setTimeout(() => {
+                    resetButtonText = t("reset");
+                    isResetting = false;
+                }, 2000);
+            }
+        },
     });
-  }
+}
 
-  // =========================
-  // Per-section reset
-  // =========================
-  const cfgValue = (cfg, key) => {
+// =========================
+// Per-section reset
+// =========================
+const cfgValue = (cfg, key) => {
     const m = (cfg || "").match(new RegExp(`^${key}\\s*=\\s*(.*)$`, "m"));
     return m ? m[1].split("#")[0].trim() : "";
-  };
-  const cfgArray = (cfg, key) => {
+};
+const cfgArray = (cfg, key) => {
     const m = cfgValue(cfg, key).match(/^\(([^)]*)\)/);
     return m ? m[1].trim().split(/\s+/).filter(Boolean) : [];
-  };
-  const cfgList = (cfg, key) =>
+};
+const cfgList = (cfg, key) =>
     cfgValue(cfg, key)
-      .replace(/^[("']+|[)"']+$/g, "")
-      .split(/[\s,]+/)
-      .filter(Boolean)
-      .join(",");
+        .replace(/^[("']+|[)"']+$/g, "")
+        .split(/[\s,]+/)
+        .filter(Boolean)
+        .join(",");
 
-  // chargingSwitch=(battery/x 1 0 --)  ->  battery/x 1 0 --   ("" when unset)
-  const cfgSwitch = (cfg) =>
+// chargingSwitch=(battery/x 1 0 --)  ->  battery/x 1 0 --   ("" when unset)
+const cfgSwitch = (cfg) =>
     cfgValue(cfg, "chargingSwitch")
-      .replace(/^[("']+|[)"']+$/g, "")
-      .trim();
+        .replace(/^[("']+|[)"']+$/g, "")
+        .trim();
 
-  // read(cfg): this section's values, keyed by the `acca -s` alias that sets them.
-  // fallback: used only if ACC's default-config.txt can't be read/parsed.
-  const SECTION_RESETS = {
+// read(cfg): this section's values, keyed by the `acca -s` alias that sets them.
+// fallback: used only if ACC's default-config.txt can't be read/parsed.
+const SECTION_RESETS = {
     // Current switch + manual override (same config value) and force off.
     // Working switches come from a log file, so they aren't part of this.
     switch: {
-      resetsSwitch: true,
-      read: (c) => ({ s: cfgSwitch(c), fo: cfgValue(c, "forceOff") }),
-      fallback: { s: "", fo: "false" },
+        resetsSwitch: true,
+        read: (c) => ({ s: cfgSwitch(c), fo: cfgValue(c, "forceOff") }),
+        fallback: { s: "", fo: "false" },
     },
     thresholds: {
-      read: (c) => {
-        const a = cfgArray(c, "capacity");
-        return { sc: a[0], rc: a[2], pc: a[3] };
-      },
-      fallback: { sc: "5", rc: "70", pc: "75" },
+        read: (c) => {
+            const a = cfgArray(c, "capacity");
+            return { sc: a[0], rc: a[2], pc: a[3] };
+        },
+        fallback: { sc: "5", rc: "70", pc: "75" },
     },
     temperature: {
-      read: (c) => {
-        const a = cfgArray(c, "temperature");
-        return { mt: a[1], rt: a[2], st: a[3] };
-      },
-      fallback: { mt: "50", rt: "40", st: "55" },
+        read: (c) => {
+            const a = cfgArray(c, "temperature");
+            return { mt: a[1], rt: a[2], st: a[3] };
+        },
+        fallback: { mt: "50", rt: "40", st: "55" },
     },
     idle: {
-      read: (c) => ({
-        aiapc: cfgValue(c, "allowIdleAbovePcap"),
-        pbim: cfgValue(c, "prioritizeBattIdleMode"),
-        om: cfgValue(c, "offMid"),
-        ia: cfgList(c, "idleApps"),
-      }),
-      fallback: { aiapc: "true", pbim: "true", om: "true", ia: "" },
+        read: (c) => ({
+            aiapc: cfgValue(c, "allowIdleAbovePcap"),
+            pbim: cfgValue(c, "prioritizeBattIdleMode"),
+            om: cfgValue(c, "offMid"),
+            ia: cfgList(c, "idleApps"),
+        }),
+        fallback: { aiapc: "true", pbim: "true", om: "true", ia: "" },
     },
     stats: {
-      read: (c) => {
-        const a = cfgArray(c, "resetBattStats");
-        return { rbsp: a[0], rbsu: a[1], rbspl: a[2] };
-      },
-      fallback: { rbsp: "false", rbsu: "false", rbspl: "false" },
+        read: (c) => {
+            const a = cfgArray(c, "resetBattStats");
+            return { rbsp: a[0], rbsu: a[1], rbspl: a[2] };
+        },
+        fallback: { rbsp: "false", rbsu: "false", rbspl: "false" },
     },
-  };
+};
 
-  // The values to restore: ACC's defaults, field by field. Explicit values are
-  // written (not `var=`), so this doesn't depend on how ACC treats empty values.
-  function sectionTarget(spec, defaultText) {
+// The values to restore: ACC's defaults, field by field. Explicit values are
+// written (not `var=`), so this doesn't depend on how ACC treats empty values.
+function sectionTarget(spec, defaultText) {
     const d = spec.read(defaultText);
     return Object.fromEntries(
-      Object.entries(spec.fallback).map(([k, fb]) => [
-        k,
-        d[k] !== undefined && (d[k] !== "" || k === "ia") ? d[k] : fb,
-      ]),
+        Object.entries(spec.fallback).map(([k, fb]) => [
+            k,
+            d[k] !== undefined && (d[k] !== "" || k === "ia") ? d[k] : fb,
+        ]),
     );
-  }
+}
 
-  const sectionMatches = (current, target) =>
+const sectionMatches = (current, target) =>
     Object.keys(target).every((k) => String(current[k] ?? "") === target[k]);
 
-  let sectionResetBusy = false;
+let sectionResetBusy = false;
 
-  const SLIDER_STATE = {
+const SLIDER_STATE = {
     sc: [() => shutdownThresh, (v) => (shutdownThresh = v)],
     rc: [() => resumeThresh, (v) => (resumeThresh = v)],
     pc: [() => pauseThresh, (v) => (pauseThresh = v)],
     mt: [() => maxTemp, (v) => (maxTemp = v)],
     rt: [() => resumeTemp, (v) => (resumeTemp = v)],
     st: [() => shutdownTemp, (v) => (shutdownTemp = v)],
-  };
-  let sliderSlideFrame = 0;
+};
+let sliderSlideFrame = 0;
 
-  function cancelSliderSlide() {
+function cancelSliderSlide() {
     cancelAnimationFrame(sliderSlideFrame);
     sliderSlideFrame = 0;
-  }
+}
 
-  function slideSliders(targets, duration = 350) {
+function slideSliders(targets, duration = 350) {
     cancelSliderSlide();
 
     const moves = Object.entries(targets)
-      .filter(([k, v]) => SLIDER_STATE[k] && Number.isFinite(parseInt(v, 10)))
-      .map(([k, v]) => ({
-        set: SLIDER_STATE[k][1],
-        from: SLIDER_STATE[k][0](),
-        to: parseInt(v, 10),
-      }));
+        .filter(([k, v]) => SLIDER_STATE[k] && Number.isFinite(parseInt(v, 10)))
+        .map(([k, v]) => ({
+            set: SLIDER_STATE[k][1],
+            from: SLIDER_STATE[k][0](),
+            to: parseInt(v, 10),
+        }));
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      moves.forEach((m) => m.set(m.to));
-      return;
+        moves.forEach((m) => {
+            m.set(m.to);
+        });
+        return;
     }
 
     const t0 = performance.now();
     const step = (now) => {
-      const p = Math.min((now - t0) / duration, 1);
-      const ease = 1 - Math.pow(1 - p, 3); // cubic-out
-      for (const m of moves) {
-        m.set(p < 1 ? Math.round(m.from + (m.to - m.from) * ease) : m.to);
-      }
-      sliderSlideFrame = p < 1 ? requestAnimationFrame(step) : 0;
+        const p = Math.min((now - t0) / duration, 1);
+        const ease = 1 - (1 - p) ** 3; // cubic-out
+        for (const m of moves) {
+            m.set(p < 1 ? Math.round(m.from + (m.to - m.from) * ease) : m.to);
+        }
+        sliderSlideFrame = p < 1 ? requestAnimationFrame(step) : 0;
     };
     sliderSlideFrame = requestAnimationFrame(step);
-  }
+}
 
-  async function resetSection(id) {
+async function resetSection(id) {
     const spec = SECTION_RESETS[id];
     if (!spec || sectionResetBusy || isSectionDisabled) return;
 
     const read = async (path) =>
-      (await exec(`cat ${path} 2>/dev/null`)).stdout || "";
+        (await exec(`cat ${path} 2>/dev/null`)).stdout || "";
 
     const defaultText = await read(DEFAULT_CONFIG_PATH);
     const target = sectionTarget(spec, defaultText);
 
     if (sectionMatches(spec.read(await read(CONFIG_PATH)), target)) {
-      if (spec.resetsSwitch) manualSwitchInput = ""; // unapplied text counts too
-      toast.info(t("sectionAlreadyDefault"));
-      return;
+        if (spec.resetsSwitch) manualSwitchInput = ""; // unapplied text counts too
+        toast.info(t("sectionAlreadyDefault"));
+        return;
     }
 
     await toast.confirm(t("confirmResetSection"), {
-      action: async () => {
-        sectionResetBusy = true;
-        // Charging Switch section only: keep the status poll from overwriting
-        // currentSwitch mid-reset (the other sections let the UI show the
-        // real config afterwards)
-        if (spec.resetsSwitch) isSavingSwitch = true;
-        // a pending slider write would otherwise land after the reset
-        clearTimeout(debounceTimeout);
-        clearTimeout(tempDebounceTimeout);
+        action: async () => {
+            sectionResetBusy = true;
+            // Charging Switch section only: keep the status poll from overwriting
+            // currentSwitch mid-reset (the other sections let the UI show the
+            // real config afterwards)
+            if (spec.resetsSwitch) isSavingSwitch = true;
+            // a pending slider write would otherwise land after the reset
+            clearTimeout(debounceTimeout);
+            clearTimeout(tempDebounceTimeout);
 
-        let res = null;
-        try {
-          const cfgBefore = await read(CONFIG_PATH);
-          const current = spec.read(cfgBefore);
+            let res = null;
+            try {
+                const cfgBefore = await read(CONFIG_PATH);
+                const current = spec.read(cfgBefore);
 
-          // Only write what actually differs, so settings that are already at
-          // their default are left untouched.
-          const changed = Object.entries(target).filter(
-            ([k, v]) => String(current[k] ?? "") !== v,
-          );
-          res = await exec(
-            `/dev/acca -s ${changed.map(([k, v]) => `${k}="${v}"`).join(" ")}`,
-          );
-          if (res.errno !== 0) {
-            console.error("Section reset failed:", res.stderr);
-          }
+                // Only write what actually differs, so settings that are already at
+                // their default are left untouched.
+                const changed = Object.entries(target).filter(
+                    ([k, v]) => String(current[k] ?? "") !== v,
+                );
+                res = await exec(
+                    `/dev/acca -s ${changed.map(([k, v]) => `${k}="${v}"`).join(" ")}`,
+                );
+                if (res.errno !== 0) {
+                    console.error("Section reset failed:", res.stderr);
+                }
 
-          const after = spec.read(await read(CONFIG_PATH));
-          if (!sectionMatches(after, target)) {
-            console.error("Section reset did not apply:", {
-              section: id,
-              errno: res.errno,
-              want: target,
-              got: after,
-            });
-            toast.error(t("failedResetSection"));
-            await updateStatus();
-            return;
-          }
+                const after = spec.read(await read(CONFIG_PATH));
+                if (!sectionMatches(after, target)) {
+                    console.error("Section reset did not apply:", {
+                        section: id,
+                        errno: res.errno,
+                        want: target,
+                        got: after,
+                    });
+                    toast.error(t("failedResetSection"));
+                    await updateStatus();
+                    return;
+                }
 
-          // Reload the UI values from the config, but keep any unsaved text in
-          // the config editor.
-          if (spec.resetsSwitch) {
-            currentSwitch = target.s;
-            manualSwitchInput = "";
-          }
-          if (id === "thresholds" || id === "temperature") {
-            slideSliders(target);
-          } else {
-            keepRestoredEdits = true;
-            initialLoad = true;
-            await updateStatus();
-          }
-          await syncConfigEditor();
-          toast.success(t("sectionResetDone"));
+                // Reload the UI values from the config, but keep any unsaved text in
+                // the config editor.
+                if (spec.resetsSwitch) {
+                    currentSwitch = target.s;
+                    manualSwitchInput = "";
+                }
+                if (id === "thresholds" || id === "temperature") {
+                    slideSliders(target);
+                } else {
+                    keepRestoredEdits = true;
+                    initialLoad = true;
+                    await updateStatus();
+                }
+                await syncConfigEditor();
+                toast.success(t("sectionResetDone"));
 
-          if (isRunning) {
-            await banner.clearRestart();
-            controlDaemon("restart");
-          } else {
-            await banner.requireRestart();
-          }
-        } catch (e) {
-          console.error("Error resetting section:", e);
-          toast.error(t("failedResetSection"));
-        } finally {
-          sectionResetBusy = false;
-          if (spec.resetsSwitch) isSavingSwitch = false;
-        }
-      },
+                if (isRunning) {
+                    await banner.clearRestart();
+                    controlDaemon("restart");
+                } else {
+                    await banner.requireRestart();
+                }
+            } catch (e) {
+                console.error("Error resetting section:", e);
+                toast.error(t("failedResetSection"));
+            } finally {
+                sectionResetBusy = false;
+                if (spec.resetsSwitch) isSavingSwitch = false;
+            }
+        },
     });
-  }
+}
 
-  function navigateConfigSearch(direction) {
+function navigateConfigSearch(direction) {
     if (!editorContainer) return;
 
     stepSearchMatch(direction, {
-      matches: configMatches(),
-      index: configMatchIndex,
-      view: editorScroller,
-      setIndex: (i) => (configMatchIndex = i),
-      onStep: (m) => {
-        editorContainer.readOnly = true;
-        editorContainer.focus({ preventScroll: true });
-        // Collapse cursor to match start (avoids triggering native selection box)
-        editorContainer.setSelectionRange(m.start, m.start);
-      },
+        matches: configMatches(),
+        index: configMatchIndex,
+        view: editorScroller,
+        setIndex: (i) => (configMatchIndex = i),
+        onStep: (m) => {
+            editorContainer.readOnly = true;
+            editorContainer.focus({ preventScroll: true });
+            // Collapse cursor to match start (avoids triggering native selection box)
+            editorContainer.setSelectionRange(m.start, m.start);
+        },
     });
-  }
+}
 
-  async function syncConfigEditor() {
+async function syncConfigEditor() {
     if (isEditorOpen) {
-      const cfgRes = await exec(`cat ${CONFIG_PATH} 2>/dev/null`);
-      configText = cfgRes.stdout || "";
-      originalConfigText = configText;
+        const cfgRes = await exec(`cat ${CONFIG_PATH} 2>/dev/null`);
+        configText = cfgRes.stdout || "";
+        originalConfigText = configText;
     }
-  }
+}
 
-  // Jump to the first match when the config search query changes
-  $effect(() => {
+// Jump to the first match when the config search query changes
+$effect(() => {
     const q = configSearchQuery;
     const prev = prevConfigQuery;
     prevConfigQuery = q;
     if (prev === undefined || prev === q) return;
     untrack(() => {
-      configMatchIndex = 0;
-      scrollToMatch(editorScroller, 0);
+        configMatchIndex = 0;
+        scrollToMatch(editorScroller, 0);
     });
-  });
+});
 
-  // Reset undo history when the file is loaded or saved
-  $effect(() => {
+// Reset undo history when the file is loaded or saved
+$effect(() => {
     const o = originalConfigText;
     const prev = prevOriginalConfig;
     prevOriginalConfig = o;
     if (prev === undefined || prev === o) return;
     untrack(resetHistory);
-  });
+});
 
-  // =========================
-  // Logs
-  // =========================
-  let isLogsOpen = $state(load("isLogsOpen", false));
-  let activeLogType = $state(load("activeLogType", ""));
-  let logsContent = $state(load("logsContent", t("loadingLogs")));
-  let logSnapshots = $state(load("logSnapshots", {}));
-  let isLogsPolling = $state(load("isLogsPolling", false));
-  let isLogsSearchOpen = $state(load("isLogsSearchOpen", false));
-  let logsSearchQuery = $state(load("logsSearchQuery", ""));
-  let logsMatchIndex = $state(load("logsMatchIndex", 0));
-  let isExportingLogs = $state(false);
-  let logPollInterval = null;
-  let logContainer = $state();
-  let prevLogsQuery;
+// =========================
+// Logs
+// =========================
+let isLogsOpen = $state(load("isLogsOpen", false));
+let activeLogType = $state(load("activeLogType", ""));
+let logsContent = $state(load("logsContent", t("loadingLogs")));
+let logSnapshots = $state(load("logSnapshots", {}));
+let isLogsPolling = $state(load("isLogsPolling", false));
+let isLogsSearchOpen = $state(load("isLogsSearchOpen", false));
+let logsSearchQuery = $state(load("logsSearchQuery", ""));
+let logsMatchIndex = $state(load("logsMatchIndex", 0));
+let isExportingLogs = $state(false);
+let logPollInterval = null;
+let logContainer = $state();
+let prevLogsQuery;
 
-  let highlightedLogsContent = $derived(
+let highlightedLogsContent = $derived(
     getHighlightedLogs(logsContent, logsSearchQuery, logsMatchIndex),
-  );
-  let logsMatches = $derived(() => findMatches(logsContent, logsSearchQuery));
-  let logsCountLabel = $derived.by(() => {
+);
+let logsMatches = $derived(() => findMatches(logsContent, logsSearchQuery));
+let logsCountLabel = $derived.by(() => {
     if (!logsSearchQuery || logsContent === t("loadingLogs")) return "";
     const n = logsMatches().length;
     return n > 0 ? `${logsMatchIndex + 1}/${n}` : t("noMatches");
-  });
+});
 
-  const logPath = (type) =>
+const logPath = (type) =>
     type === "volatile" ? LOGS_VOLATILE_GLOB : LOGS_PERSISTENT_GLOB;
 
-  async function readLogs(type) {
+async function readLogs(type) {
     const res = await exec(`tail -n 50 ${logPath(type)} 2>/dev/null`);
     return res.stdout || t("empty");
-  }
+}
 
-  async function switchLogs(type) {
+async function switchLogs(type) {
     if (isLogsOpen && activeLogType === type) {
-      isLogsOpen = false;
-      logSnapshots = {};
-      isLogsSearchOpen = false;
-      logsSearchQuery = "";
-      stopPollingLogs();
-      return;
+        isLogsOpen = false;
+        logSnapshots = {};
+        isLogsSearchOpen = false;
+        logsSearchQuery = "";
+        stopPollingLogs();
+        return;
     }
 
     const wasLogsOpen = isLogsOpen;
@@ -1941,92 +1963,93 @@ SPDX-License-Identifier: GPL-3.0-or-later
     isLogsOpen = true;
 
     if (wasLogsOpen && !isLogsPolling) {
-      // Paused: show the frozen snapshot, never the live file
-      if (logSnapshots[type] === undefined) {
-        logSnapshots[type] = await readLogs(type); // e.g. after a page reload
-      }
-      logsContent = logSnapshots[type];
+        // Paused: show the frozen snapshot, never the live file
+        if (logSnapshots[type] === undefined) {
+            logSnapshots[type] = await readLogs(type); // e.g. after a page reload
+        }
+        logsContent = logSnapshots[type];
     } else {
-      logsContent = t("loadingLogs");
-      logsContent = await readLogs(type);
+        logsContent = t("loadingLogs");
+        logsContent = await readLogs(type);
     }
 
     if (!wasLogsOpen) {
-      startPollingLogs();
-      await tick();
-      setTimeout(() => scrollCardIntoView(logContainer), 320);
+        startPollingLogs();
+        await tick();
+        setTimeout(() => scrollCardIntoView(logContainer), 320);
     }
 
     await tick();
 
     if (logContainer) {
-      logContainer.scrollTop = logContainer.scrollHeight;
-      setTimeout(() => {
-        if (logContainer) logContainer.scrollTop = logContainer.scrollHeight;
-      }, 310);
+        logContainer.scrollTop = logContainer.scrollHeight;
+        setTimeout(() => {
+            if (logContainer)
+                logContainer.scrollTop = logContainer.scrollHeight;
+        }, 310);
     }
-  }
+}
 
-  function startPollingLogs() {
+function startPollingLogs() {
     stopPollingLogs();
     isLogsPolling = true;
     logSnapshots = {};
 
     async function poll() {
-      if (!isLogsOpen || !isLogsPolling) return;
+        if (!isLogsOpen || !isLogsPolling) return;
 
-      const type = activeLogType;
-      const newContent = await readLogs(type);
+        const type = activeLogType;
+        const newContent = await readLogs(type);
 
-      // Pause or tab switch happened while the read was in flight: drop it
-      if (!isLogsPolling || type !== activeLogType) {
+        // Pause or tab switch happened while the read was in flight: drop it
+        if (!isLogsPolling || type !== activeLogType) {
+            if (isLogsOpen && isLogsPolling) {
+                logPollInterval = setTimeout(poll, 2000);
+            }
+            return;
+        }
+
+        if (newContent !== logsContent) {
+            const isNearBottom = logContainer
+                ? logContainer.scrollHeight -
+                      logContainer.scrollTop -
+                      logContainer.clientHeight <
+                  50
+                : true;
+
+            logsContent = newContent;
+            await tick();
+
+            if (logContainer && isNearBottom) {
+                logContainer.scrollTop = logContainer.scrollHeight;
+            }
+        }
+
         if (isLogsOpen && isLogsPolling) {
-          logPollInterval = setTimeout(poll, 2000);
+            logPollInterval = setTimeout(poll, 2000);
         }
-        return;
-      }
-
-      if (newContent !== logsContent) {
-        const isNearBottom = logContainer
-          ? logContainer.scrollHeight -
-              logContainer.scrollTop -
-              logContainer.clientHeight <
-            50
-          : true;
-
-        logsContent = newContent;
-        await tick();
-
-        if (logContainer && isNearBottom) {
-          logContainer.scrollTop = logContainer.scrollHeight;
-        }
-      }
-
-      if (isLogsOpen && isLogsPolling) {
-        logPollInterval = setTimeout(poll, 2000);
-      }
     }
 
     poll();
-  }
+}
 
-  function stopPollingLogs() {
+function stopPollingLogs() {
     isLogsPolling = false;
 
     if (logPollInterval) {
-      clearTimeout(logPollInterval);
-      logPollInterval = null;
+        clearTimeout(logPollInterval);
+        logPollInterval = null;
     }
-  }
+}
 
-  async function pauseLogs() {
+async function pauseLogs() {
     stopPollingLogs();
     const other = activeLogType === "volatile" ? "persistent" : "volatile";
     logSnapshots = { [activeLogType]: logsContent };
     logSnapshots[other] = await readLogs(other);
-  }
+}
 
-  async function clearLogs() {
+async function clearLogs() {
     const res = await exec(`
     for f in ${LOGS_VOLATILE_GLOB}; do
       [ -f "$f" ] && : > "$f"
@@ -2034,174 +2057,177 @@ SPDX-License-Identifier: GPL-3.0-or-later
   `);
 
     if (res.errno !== 0) {
-      console.error("Failed to clear logs:", res.stderr);
+        console.error("Failed to clear logs:", res.stderr);
     }
 
     const out = await exec(`tail -n 50 ${LOGS_VOLATILE_GLOB} 2>/dev/null`);
     logsContent = out.stdout || t("logsCleared");
     if (!isLogsPolling) logSnapshots.volatile = logsContent;
-  }
+}
 
-  async function exportLogs() {
+async function exportLogs() {
     if (isExportingLogs) return;
 
     isExportingLogs = true;
 
     try {
-      await exec(`rm -f ${EXPORT_FLAG}`);
+        await exec(`rm -f ${EXPORT_FLAG}`);
 
-      await exec(
-        `sh -c '(/dev/acca -le; touch ${EXPORT_FLAG}) >/dev/null 2>&1 &'`,
-      );
-
-      let attempts = 0;
-      let finished = false;
-      const maxAttempts = 90;
-
-      while (attempts < maxAttempts) {
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        attempts++;
-
-        const checkFlag = await exec(
-          `[ -f ${EXPORT_FLAG} ] && echo "done" || true`,
+        await exec(
+            `sh -c '(/dev/acca -le; touch ${EXPORT_FLAG}) >/dev/null 2>&1 &'`,
         );
 
-        if (checkFlag.stdout === "done") {
-          finished = true;
-          break;
+        let attempts = 0;
+        let finished = false;
+        const maxAttempts = 90;
+
+        while (attempts < maxAttempts) {
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            attempts++;
+
+            const checkFlag = await exec(
+                `[ -f ${EXPORT_FLAG} ] && echo "done" || true`,
+            );
+
+            if (checkFlag.stdout === "done") {
+                finished = true;
+                break;
+            }
         }
-      }
 
-      await exec(`rm -f ${EXPORT_FLAG}`);
+        await exec(`rm -f ${EXPORT_FLAG}`);
 
-      const checkFile = await exec(
-        `find ${EXPORT_DIR} -name 'acc-logs*' -mmin -2 2>/dev/null | head -n 1`,
-      );
-
-      const archive_path = checkFile.stdout || "";
-
-      if (archive_path) {
-        toast.success(t("exportedTo", { path: archive_path }));
-      } else {
-        console.error(
-          `Log export failed: no acc-logs archive found in ${EXPORT_DIR} (${finished ? "export finished" : "timed out"} after ${attempts * 0.5}s)`,
+        const checkFile = await exec(
+            `find ${EXPORT_DIR} -name 'acc-logs*' -mmin -2 2>/dev/null | head -n 1`,
         );
-        toast.error(
-          t(finished ? "exportFailed" : "exportTimedOut", { path: EXPORT_DIR }),
-        );
-      }
+
+        const archive_path = checkFile.stdout || "";
+
+        if (archive_path) {
+            toast.success(t("exportedTo", { path: archive_path }));
+        } else {
+            console.error(
+                `Log export failed: no acc-logs archive found in ${EXPORT_DIR} (${finished ? "export finished" : "timed out"} after ${attempts * 0.5}s)`,
+            );
+            toast.error(
+                t(finished ? "exportFailed" : "exportTimedOut", {
+                    path: EXPORT_DIR,
+                }),
+            );
+        }
     } catch (e) {
-      console.error("Error exporting logs:", e);
-      toast.error(t("errorExportingLogs"));
+        console.error("Error exporting logs:", e);
+        toast.error(t("errorExportingLogs"));
     } finally {
-      isExportingLogs = false;
+        isExportingLogs = false;
     }
-  }
+}
 
-  function navigateLogsSearch(direction) {
+function navigateLogsSearch(direction) {
     stepSearchMatch(direction, {
-      matches: logsMatches(),
-      index: logsMatchIndex,
-      view: logContainer,
-      setIndex: (i) => (logsMatchIndex = i),
+        matches: logsMatches(),
+        index: logsMatchIndex,
+        view: logContainer,
+        setIndex: (i) => (logsMatchIndex = i),
     });
-  }
+}
 
-  // Jump to the first match when the logs search query changes
-  $effect(() => {
+// Jump to the first match when the logs search query changes
+$effect(() => {
     const q = logsSearchQuery;
     const prev = prevLogsQuery;
     prevLogsQuery = q;
     if (prev === undefined || prev === q) return;
     untrack(() => {
-      logsMatchIndex = 0;
-      scrollToMatch(logContainer, 0);
+        logsMatchIndex = 0;
+        scrollToMatch(logContainer, 0);
     });
-  });
+});
 
-  // =========================
-  // Backup & Restore
-  // =========================
-  const MAX_CONFIG_BYTES = 256 * 1024;
+// =========================
+// Backup & Restore
+// =========================
+const MAX_CONFIG_BYTES = 256 * 1024;
 
-  const normalizeConfig = (value) => String(value).replaceAll("\r", "");
-  const browser = new DirectoryBrowser(exec);
-  let isTransferringConfig = $state(false);
+const normalizeConfig = (value) => String(value).replaceAll("\r", "");
+const browser = new DirectoryBrowser(exec);
+let isTransferringConfig = $state(false);
 
-  function openExportBrowser(startPath = BROWSER_ROOT) {
+function openExportBrowser(startPath = BROWSER_ROOT) {
     return browser.open(startPath, {
-      mode: "dir",
-      rootPath: BROWSER_ROOT,
-      title: t("exportConfig"),
-      confirmLabel: t("export"),
-      onSelect: exportConfig,
+        mode: "dir",
+        rootPath: BROWSER_ROOT,
+        title: t("exportConfig"),
+        confirmLabel: t("export"),
+        onSelect: exportConfig,
     });
-  }
+}
 
-  function openImportBrowser(startPath = BROWSER_ROOT) {
+function openImportBrowser(startPath = BROWSER_ROOT) {
     return browser.open(startPath, {
-      mode: "file",
-      rootPath: BROWSER_ROOT,
-      filterExtensions: [".txt", ".conf"],
-      title: t("importConfig"),
-      confirmLabel: t("import"),
-      onSelect: importConfig,
+        mode: "file",
+        rootPath: BROWSER_ROOT,
+        filterExtensions: [".txt", ".conf"],
+        title: t("importConfig"),
+        confirmLabel: t("import"),
+        onSelect: importConfig,
     });
-  }
+}
 
-  // Bring the browser back after a rotation, in the same mode and folder
-  if (load("browserOpen", false)) {
+// Bring the browser back after a rotation, in the same mode and folder
+if (load("browserOpen", false)) {
     const restoredPath = load("browserPath", BROWSER_ROOT);
     if (load("browserMode", "dir") === "file") openImportBrowser(restoredPath);
     else openExportBrowser(restoredPath);
-  }
+}
 
-  async function exportConfig(dir) {
+async function exportConfig(dir) {
     if (isTransferringConfig) return;
     isTransferringConfig = true;
 
     try {
-      const stamp =
-        (await exec("date +%Y%m%d-%H%M%S")).stdout?.trim() || `${Date.now()}`;
-      const dest = `${dir.replace(/\/+$/, "")}/acc-config_${stamp}.txt`;
-      const q = shellQuote(dest);
+        const stamp =
+            (await exec("date +%Y%m%d-%H%M%S")).stdout?.trim() ||
+            `${Date.now()}`;
+        const dest = `${dir.replace(/\/+$/, "")}/acc-config_${stamp}.txt`;
+        const q = shellQuote(dest);
 
-      const res = await exec(
-        `cp ${CONFIG_PATH} ${q} && chmod 0666 ${q} 2>/dev/null; [ -s ${q} ]`,
-      );
+        const res = await exec(
+            `cp ${CONFIG_PATH} ${q} && chmod 0666 ${q} 2>/dev/null; [ -s ${q} ]`,
+        );
 
-      if (res.errno === 0) {
-        toast.success(t("exportedTo", { path: dest }));
-      } else {
-        toast.error(t("failedExportConfig"));
-      }
+        if (res.errno === 0) {
+            toast.success(t("exportedTo", { path: dest }));
+        } else {
+            toast.error(t("failedExportConfig"));
+        }
     } catch (e) {
-      console.error("Error exporting config:", e);
-      toast.error(t("failedExportConfig"));
+        console.error("Error exporting config:", e);
+        toast.error(t("failedExportConfig"));
     } finally {
-      isTransferringConfig = false;
+        isTransferringConfig = false;
     }
-  }
+}
 
-  // Values of an array setting, even when it spans several lines; comments
-  // are dropped. ([] when unset or empty)
-  function cfgArrayAll(cfg, key) {
+// Values of an array setting, even when it spans several lines; comments
+// are dropped. ([] when unset or empty)
+function cfgArrayAll(cfg, key) {
     const m = (cfg || "").match(
-      new RegExp(`^${key}\\s*=\\s*\\(([^)]*)\\)`, "m"),
+        new RegExp(`^${key}\\s*=\\s*\\(([^)]*)\\)`, "m"),
     );
     if (!m) return [];
     return m[1]
-      .split("\n")
-      .map((line) => line.split("#")[0])
-      .join(" ")
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean);
-  }
+        .split("\n")
+        .map((line) => line.split("#")[0])
+        .join(" ")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+}
 
-  // A config can run code as root: ":" lines are one-line shell scripts, and a
-  // few settings hold commands or write to system files. List what a file has.
-  function configRisks(text) {
+// A config can run code as root: ":" lines are one-line shell scripts, and a
+// few settings hold commands or write to system files. List what a file has.
+function configRisks(text) {
     const unquote = (v) => v.replace(/^['"]+|['"]+$/g, "").trim();
     const risks = [];
 
@@ -2210,69 +2236,69 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
     const override = unquote(cfgValue(text, "battStatusOverride"));
     if (override && !/^(Idle|Discharging)$/.test(override)) {
-      risks.push("battStatusOverride");
+        risks.push("battStatusOverride");
     }
 
     // Only entries that actually write something count; "--exit" is a flag
     for (const key of ["applyOnBoot", "applyOnPlug"]) {
-      const hasValue = cfgArrayAll(text, key)
-        .map(unquote)
-        .some((v) => v && v !== "--exit");
-      if (hasValue) risks.push(key);
+        const hasValue = cfgArrayAll(text, key)
+            .map(unquote)
+            .some((v) => v && v !== "--exit");
+        if (hasValue) risks.push(key);
     }
 
     // A plain number is just a limit; file entries (paths) write to files
     for (const key of ["maxChargingCurrent", "maxChargingVoltage"]) {
-      if (cfgArrayAll(text, key).some((v) => /\/|::/.test(unquote(v)))) {
-        risks.push(key);
-      }
+        if (cfgArrayAll(text, key).some((v) => /\/|::/.test(unquote(v)))) {
+            risks.push(key);
+        }
     }
     return risks;
-  }
+}
 
-  async function importConfig(path) {
+async function importConfig(path) {
     if (isTransferringConfig) return;
     const src = shellQuote(path);
 
     const size = parseInt(
-      (await exec(`stat -c %s ${src} 2>/dev/null`)).stdout,
-      10,
+        (await exec(`stat -c %s ${src} 2>/dev/null`)).stdout,
+        10,
     );
     if (!(size > 0 && size <= MAX_CONFIG_BYTES)) {
-      toast.error(t("invalidConfigFile"));
-      return;
+        toast.error(t("invalidConfigFile"));
+        return;
     }
 
     const text = (await exec(`cat ${src} 2>/dev/null`)).stdout || "";
     const importedConfig = normalizeConfig(text);
 
     if (!/^configVerCode=202505180$/m.test(importedConfig)) {
-      toast.error(t("invalidConfigFile"));
-      return;
+        toast.error(t("invalidConfigFile"));
+        return;
     }
 
     const currentConfig = normalizeConfig(
-      (await exec(`cat ${shellQuote(CONFIG_PATH)} 2>/dev/null`)).stdout || "",
+        (await exec(`cat ${shellQuote(CONFIG_PATH)} 2>/dev/null`)).stdout || "",
     );
 
     if (importedConfig === currentConfig) {
-      toast.info(t("configAlreadyInEffect"));
-      return;
+        toast.info(t("configAlreadyInEffect"));
+        return;
     }
 
     const risks = configRisks(importedConfig);
     const message = risks.length
-      ? t("confirmImportConfigRisky", { items: risks.join(", ") })
-      : t("confirmImportConfig");
+        ? t("confirmImportConfigRisky", { items: risks.join(", ") })
+        : t("confirmImportConfig");
 
     await toast.confirm(message, {
-      action: async () => {
-        isTransferringConfig = true;
+        action: async () => {
+            isTransferringConfig = true;
 
-        try {
-          // Back up, then replace the config in place (keeps its owner and
-          // SELinux context), stripping any Windows line endings.
-          const res = await exec(`
+            try {
+                // Back up, then replace the config in place (keeps its owner and
+                // SELinux context), stripping any Windows line endings.
+                const res = await exec(`
           trap 'rm -f "${CONFIG_IMPORT_TMP}"' EXIT
 
           if ! cp "${CONFIG_PATH}" "${CONFIG_BACKUP_PATH}"; then
@@ -2292,59 +2318,61 @@ SPDX-License-Identifier: GPL-3.0-or-later
           fi
         `);
 
-          const after =
-            (await exec(`cat ${CONFIG_PATH} 2>/dev/null`)).stdout || "";
+                const after =
+                    (await exec(`cat ${CONFIG_PATH} 2>/dev/null`)).stdout || "";
 
-          if (res.errno !== 0 || after !== importedConfig) {
-            // Restore the previous config without replacing the original file.
-            await exec(`cat "${CONFIG_BACKUP_PATH}" > "${CONFIG_PATH}"`);
-            toast.error(t("failedImportConfig"));
-            return;
-          }
+                if (res.errno !== 0 || after !== importedConfig) {
+                    // Restore the previous config without replacing the original file.
+                    await exec(
+                        `cat "${CONFIG_BACKUP_PATH}" > "${CONFIG_PATH}"`,
+                    );
+                    toast.error(t("failedImportConfig"));
+                    return;
+                }
 
-          await loadChargingSwitches();
-          configText = after;
-          originalConfigText = after;
-          initialLoad = true;
-          await updateStatus();
-          toast.success(t("configImported"));
+                await loadChargingSwitches();
+                configText = after;
+                originalConfigText = after;
+                initialLoad = true;
+                await updateStatus();
+                toast.success(t("configImported"));
 
-          if (isRunning) {
-            await banner.clearRestart();
-            controlDaemon("restart");
-          } else {
-            await banner.requireRestart();
-          }
-        } catch (e) {
-          console.error("Error importing config:", e);
-          toast.error(t("failedImportConfig"));
-        } finally {
-          isTransferringConfig = false;
-        }
-      },
+                if (isRunning) {
+                    await banner.clearRestart();
+                    controlDaemon("restart");
+                } else {
+                    await banner.requireRestart();
+                }
+            } catch (e) {
+                console.error("Error importing config:", e);
+                toast.error(t("failedImportConfig"));
+            } finally {
+                isTransferringConfig = false;
+            }
+        },
     });
-  }
+}
 
-  // =========================
-  // Lifecycle
-  // =========================
+// =========================
+// Lifecycle
+// =========================
 
-  onMount(() => {
+onMount(() => {
     banner.registerRestart({
-      onRestart: () => controlDaemon("restart"),
-      isBlocked: () => isTransitioning || isSectionDisabled,
+        onRestart: () => controlDaemon("restart"),
+        isBlocked: () => isTransitioning || isSectionDisabled,
     });
 
     const onVis = () => {
-      if (document.visibilityState === "hidden") saveUnloadTime();
+        if (document.visibilityState === "hidden") saveUnloadTime();
     };
     let scrollTimeout;
     const onScroll = () => {
-      if (isRotationRecovery && !hasRestoredScroll) return;
-      clearTimeout(scrollTimeout);
-      scrollTimeout = setTimeout(() => {
-        localStorage.setItem("acc_scroll_pos", window.scrollY.toString());
-      }, 150);
+        if (isRotationRecovery && !hasRestoredScroll) return;
+        clearTimeout(scrollTimeout);
+        scrollTimeout = setTimeout(() => {
+            localStorage.setItem("acc_scroll_pos", window.scrollY.toString());
+        }, 150);
     };
 
     window.addEventListener("pagehide", saveUnloadTime);
@@ -2359,45 +2387,47 @@ SPDX-License-Identifier: GPL-3.0-or-later
     statusPollInterval = setInterval(updateStatus, 3500);
 
     (async () => {
-      await tick();
+        await tick();
 
-      // Open the editor only after the banner/status/switch startup has run
-      if (wasEditorOpen) {
-        requestAnimationFrame(() => {
-          isEditorOpen = true;
-        });
-      }
+        // Open the editor only after the banner/status/switch startup has run
+        if (wasEditorOpen) {
+            requestAnimationFrame(() => {
+                isEditorOpen = true;
+            });
+        }
 
-      if (isLogsOpen && activeLogType && isLogsPolling) {
-        startPollingLogs();
-      }
+        if (isLogsOpen && activeLogType && isLogsPolling) {
+            startPollingLogs();
+        }
 
-      // Rotation during a test: pick the polling back up (the test keeps running)
-      if (testAllState === "running") startTestAllPolling();
+        // Rotation during a test: pick the polling back up (the test keeps running)
+        if (testAllState === "running") startTestAllPolling();
 
-      if (testAllState !== "running") {
-        exec(
-          `pgrep -f '/[a]cc/acc .* (-t|--test)( |$)' >/dev/null || rm -f ${TEST_LOG} ${TEST_HB}`,
+        if (testAllState !== "running") {
+            exec(
+                `pgrep -f '/[a]cc/acc .* (-t|--test)( |$)' >/dev/null || rm -f ${TEST_LOG} ${TEST_HB}`,
+            );
+        }
+
+        // WebUI was closed mid-test: the watchdog stopped it, so bring accd back
+        exec(`cat ${TEST_KILLED} 2>/dev/null; rm -f ${TEST_KILLED}`).then(
+            (r) => {
+                if (r.stdout?.trim() === "1") controlDaemon("start");
+            },
         );
-      }
-
-      // WebUI was closed mid-test: the watchdog stopped it, so bring accd back
-      exec(`cat ${TEST_KILLED} 2>/dev/null; rm -f ${TEST_KILLED}`).then((r) => {
-        if (r.stdout?.trim() === "1") controlDaemon("start");
-      });
     })();
 
     return () => {
-      window.removeEventListener("pagehide", saveUnloadTime);
-      document.removeEventListener("visibilitychange", onVis);
-      window.removeEventListener("scroll", onScroll);
-      clearInterval(heartbeat);
-      clearInterval(statusPollInterval);
-      clearTimeout(scrollTimeout);
-      stopPollingLogs();
-      if (testAllInterval) clearInterval(testAllInterval);
+        window.removeEventListener("pagehide", saveUnloadTime);
+        document.removeEventListener("visibilitychange", onVis);
+        window.removeEventListener("scroll", onScroll);
+        clearInterval(heartbeat);
+        clearInterval(statusPollInterval);
+        clearTimeout(scrollTimeout);
+        stopPollingLogs();
+        if (testAllInterval) clearInterval(testAllInterval);
     };
-  });
+});
 </script>
 
 <div class="ambient-bg">
@@ -2705,7 +2735,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   </section>
 
   <!-- Charging Switch -->
-  <section class="m3-card" bind:this={switchCardRef}>
+  <section class="m3-card">
     <div class="header-row section-divider">
       <div class="title-group">
         <IMaterialSymbolsSwitch class="mi-icon" />
@@ -2849,7 +2879,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
           <input
             type="checkbox"
             bind:checked={fo}
-            onchange={(e) => toggleSetting("fo", e.target.checked)}
+            onchange={(e) => toggleSetting("fo", e.currentTarget.checked)}
             disabled={isSectionDisabled}
           />
           <span class="slider"></span>
@@ -3124,7 +3154,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
             type="checkbox"
             bind:checked={aiapc}
             disabled={isSectionDisabled}
-            onchange={(e) => toggleSetting("aiapc", e.target.checked)}
+            onchange={(e) => toggleSetting("aiapc", e.currentTarget.checked)}
           />
           <span class="slider"></span>
         </label>
@@ -3158,7 +3188,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
             type="checkbox"
             bind:checked={pbim}
             disabled={isSectionDisabled}
-            onchange={(e) => toggleSetting("pbim", e.target.checked)}
+            onchange={(e) => toggleSetting("pbim", e.currentTarget.checked)}
           />
           <span class="slider"></span>
         </label>
@@ -3192,7 +3222,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
             type="checkbox"
             bind:checked={om}
             disabled={isSectionDisabled}
-            onchange={(e) => toggleSetting("om", e.target.checked)}
+            onchange={(e) => toggleSetting("om", e.currentTarget.checked)}
           />
           <span class="slider"></span>
         </label>
@@ -3294,7 +3324,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
             type="checkbox"
             bind:checked={rbsp}
             disabled={isSectionDisabled}
-            onchange={(e) => toggleSetting("rbsp", e.target.checked)}
+            onchange={(e) => toggleSetting("rbsp", e.currentTarget.checked)}
           />
           <span class="slider"></span>
         </label>
@@ -3328,7 +3358,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
             type="checkbox"
             bind:checked={rbsu}
             disabled={isSectionDisabled}
-            onchange={(e) => toggleSetting("rbsu", e.target.checked)}
+            onchange={(e) => toggleSetting("rbsu", e.currentTarget.checked)}
           />
           <span class="slider"></span>
         </label>
@@ -3362,7 +3392,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
             type="checkbox"
             bind:checked={rbspl}
             disabled={isSectionDisabled}
-            onchange={(e) => toggleSetting("rbspl", e.target.checked)}
+            onchange={(e) => toggleSetting("rbspl", e.currentTarget.checked)}
           />
           <span class="slider"></span>
         </label>
@@ -3881,7 +3911,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
       <div class="footer-banner-bottom">
         <span class="repo-name">ACC</span>
-        <span class="version-tag">{acc_version}</span>
+        <span class="version-tag">{accVersion}</span>
       </div>
     </div>
   </a>

@@ -4,8 +4,7 @@
 
 const fs = require("node:fs");
 
-const URL =
-    "https://badges.awesome-crowdin.com/stats-17964331-943657.json";
+const URL = "https://badges.awesome-crowdin.com/stats-17964331-943657.json";
 
 const OUTPUT = "images/localization-progress.svg";
 const GITHUB_RAW_IMAGE_URL =
@@ -57,10 +56,7 @@ function escapeXml(str) {
 }
 
 function escapeRegex(value) {
-    return value.replace(
-        /[.*+?^${}()|[\]\\]/g,
-        String.raw`\$&`,
-    );
+    return value.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 }
 
 function getColor(progress) {
@@ -90,9 +86,7 @@ async function main() {
     const languages = json.progress
         .map((item) => ({
             name: item.data.language.name,
-            progress: Number(
-                item.data.translationProgress.replace("%", ""),
-            ),
+            progress: Number(item.data.translationProgress.replace("%", "")),
         }))
         .sort((a, b) => {
             if (b.progress !== a.progress) {
@@ -104,9 +98,9 @@ async function main() {
 
     const overallProgress = languages.length
         ? Math.round(
-            languages.reduce((sum, language) => sum + language.progress, 0) /
-            languages.length,
-        )
+              languages.reduce((sum, language) => sum + language.progress, 0) /
+                  languages.length,
+          )
         : 0;
 
     // Read README.md to find the previous overall progress percentage from the badge URL
@@ -123,10 +117,7 @@ async function main() {
         return;
     }
 
-    const height =
-        HEADER_HEIGHT +
-        languages.length * ROW_HEIGHT +
-        20;
+    const height = HEADER_HEIGHT + languages.length * ROW_HEIGHT + 20;
 
     let svg = `
 <svg xmlns="http://www.w3.org/2000/svg"
@@ -173,8 +164,7 @@ text {
     languages.forEach((lang, index) => {
         const y = HEADER_HEIGHT + index * ROW_HEIGHT;
 
-        const barWidth =
-            (lang.progress / 100) * BAR_WIDTH;
+        const barWidth = (lang.progress / 100) * BAR_WIDTH;
 
         svg += `
 <text
@@ -242,7 +232,6 @@ text {
     fs.writeFileSync(README, updatedReadme, "utf8");
 
     success(`Updated ${README}`);
-
 }
 
 main().catch((error) => {

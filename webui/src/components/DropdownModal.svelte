@@ -4,11 +4,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
 <script>
-  import { fly, fade } from "svelte/transition";
-  import { cubicOut } from "svelte/easing";
-  import { t } from "../i18n.js";
+import { cubicOut } from "svelte/easing";
+import { fade, fly } from "svelte/transition";
+import { t } from "../i18n.js";
 
-  let {
+let {
     isOpen = $bindable(false),
     title = t("selectOption"),
     options = [],
@@ -16,23 +16,23 @@ SPDX-License-Identifier: GPL-3.0-or-later
     icon: Icon = IMaterialSymbolsKeyboardDoubleArrowDown,
     onSelect = () => {},
     onClose = () => {},
-  } = $props();
+} = $props();
 
-  // Lock body scroll when modal is open
-  $effect(() => {
+// Lock body scroll when modal is open
+$effect(() => {
     if (isOpen) {
-      document.body.style.overflow = "hidden";
+        document.body.style.overflow = "hidden";
     } else {
-      document.body.style.overflow = "";
+        document.body.style.overflow = "";
     }
-  });
+});
 </script>
 
 {#if isOpen}
   <div
     class="modal-backdrop"
     transition:fade={{ duration: 250, easing: cubicOut }}
-    onclick={onClose}
+    onclick={() => onClose()}
     role="presentation"
   >
     <div
@@ -52,7 +52,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
         </div>
         <button
           class="modal-close-btn"
-          onclick={onClose}
+          onclick={() => onClose()}
           aria-label={t("close")}
         >
           <IMaterialSymbolsClose class="mi-icon" />

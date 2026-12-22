@@ -9,7 +9,9 @@
     "scripts": {
         "build": "vite build",
         "deploy": "cross-env AUTO_DEPLOY=true vite build",
-        "check": "svelte-check --tsconfig ./jsconfig.json --fail-on-warnings"
+        "check": "svelte-check --tsconfig ./jsconfig.json --fail-on-warnings",
+        "lint": "biome check --error-on-warnings .",
+        "verify": "npm run check && npm run lint"
     },
     "engines": {
         "node": ">=22.12.0"
@@ -18,13 +20,14 @@
         "cross-spawn": "^8.0.0"
     },
     "devDependencies": {
+        "@biomejs/biome": "^2.6.11",
         "@iconify-json/material-symbols": "^1.2.103",
-        "@sveltejs/ts-content-mapper": "^0.2.1",
-        "@sveltejs/vite-plugin-svelte": "^7.3.3",
+        "@sveltejs/ts-content-mapper": "^0.2.2",
+        "@sveltejs/vite-plugin-svelte": "^7.4.0",
         "cross-env": "^10.1.0",
         "kernelsu": "^3.3.0",
         "svelte": "^5.63.0",
-        "svelte-check": "^4.8.1",
+        "svelte-check": "^4.8.2",
         "terser": "^5.51.4",
         "typescript": "^7.1.2",
         "unplugin-auto-import": "^21.1.0",

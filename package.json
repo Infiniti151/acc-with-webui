@@ -1,0 +1,7 @@
+{
+    "private": true,
+    "scripts": {
+        "lint": "webui/node_modules/.bin/biome check --error-on-warnings scripts",
+        "verify": "npm run verify --prefix=webui && npm run lint"
+    }
+}

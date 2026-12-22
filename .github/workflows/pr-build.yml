@@ -1,0 +1,62 @@
+name: PR Verify and Build
+
+on:
+  pull_request:
+    branches:
+      - dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/lithium
+
+      - name: Set up Environment & Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y markdown
+          chmod +x build.sh
+          [ -f check-syntax.sh ] && chmod +x check-syntax.sh || true
+
+      - name: Verify (svelte-check + lint)
+        run: |
+          npm install --prefix=webui --package-lock=false --no-audit --no-fund
+          npm run verify
+
+      - name: Build Module Assets
+        env:
+          CROWDIN_CHANGED: "false"
+        run: |
+          ./build.sh
+
+      - name: Parse Module Metadata
+        id: metadata
+        run: |
+          VERSION=$(sed -n 's/^version=\([^ ]*\).*/\1/p' module.prop)
+          VERSION_CODE=$(sed -n "s/^versionCode=//p" module.prop)
+          ID=$(sed -n "s/^id=//p" module.prop)
+
+          echo "basename=${ID}-with-webui_${VERSION}_${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Module Artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.metadata.outputs.basename }}-pr${{ github.event.pull_request.number }}
+          path: _builds/${{ steps.metadata.outputs.basename }}/${{ steps.metadata.outputs.basename }}.zip
+          if-no-files-found: error
+          retention-days: 7

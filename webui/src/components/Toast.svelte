@@ -3,11 +3,10 @@ SPDX-FileCopyrightText: 2026 Infiniti151
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-<script>
-  import { fly } from "svelte/transition";
-  import { cubicOut } from "svelte/easing";
-  import { t } from "../i18n.js";
-  import { toast, toastState } from "../stores/toast.svelte.js";
+<script>import { cubicOut } from "svelte/easing";
+import { fly } from "svelte/transition";
+import { t } from "../i18n.js";
+import { toast, toastState } from "../stores/toast.svelte.js";
 </script>
 
 {#if toast.visible}
@@ -24,7 +23,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     >
       <div class="toast-message-row">
         {#if toast.icon}
-          {@const CustomIcon = toast.icon}
+          {const CustomIcon = $derived(toast.icon)}
           <CustomIcon class="mi-icon toast-icon custom-icon" />
         {:else if toast.type === "success"}
           <IMaterialSymbolsCheckCircle

@@ -4,20 +4,20 @@ SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
 <script>
-  import { fly, fade } from "svelte/transition";
-  import { cubicOut } from "svelte/easing";
-  import { fromAction } from "svelte/attachments";
-  import { t } from "../i18n.js";
-  import { exec } from "../utils/exec.js";
+import { fromAction } from "svelte/attachments";
+import { cubicOut } from "svelte/easing";
+import { fade, fly } from "svelte/transition";
+import { t } from "../i18n.js";
+import { exec } from "../utils/exec.js";
 
-  let { isOpen = $bindable(false), pid = null, onClose = () => {} } = $props();
+let { isOpen = $bindable(false), pid = null, onClose = () => {} } = $props();
 
-  let info = $state(null); // parsed process data, or { gone: true }
+let info = $state(null); // parsed process data, or { gone: true }
 
-  const REFRESH_MS = 2000;
-  const CLK_TCK = 100; // clock ticks per second used by /proc/<pid>/stat
+const REFRESH_MS = 2000;
+const CLK_TCK = 100; // clock ticks per second used by /proc/<pid>/stat
 
-  const infoCmd = (p) =>
+const infoCmd = (p) =>
     `
     d=/proc/${p}
     [ -d $d ] || { echo "@@gone"; exit 0; }
@@ -35,16 +35,16 @@ SPDX-License-Identifier: GPL-3.0-or-later
     echo "@@parent"; cat /proc/$pp/comm 2>/dev/null
   `;
 
-  function parse(raw, startedRef) {
+function parse(raw, startedRef) {
     const s = {};
     let cur = null;
     for (const line of raw.split("\n")) {
-      if (line.startsWith("@@")) {
-        cur = line.slice(2).trim();
-        s[cur] = [];
-      } else if (cur) {
-        s[cur].push(line);
-      }
+        if (line.startsWith("@@")) {
+            cur = line.slice(2).trim();
+            s[cur] = [];
+        } else if (cur) {
+            s[cur].push(line);
+        }
     }
     const one = (k) => (s[k] || []).join("\n").trim();
 
@@ -60,12 +60,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
     const status = {};
     for (const line of s.status || []) {
-      const i = line.indexOf(":");
-      if (i > 0) status[line.slice(0, i)] = line.slice(i + 1).trim();
+        const i = line.indexOf(":");
+        if (i > 0) status[line.slice(0, i)] = line.slice(i + 1).trim();
     }
     const kb = (k) => {
-      const n = parseInt(status[k], 10);
-      return Number.isFinite(n) ? n : null;
+        const n = parseInt(status[k], 10);
+        return Number.isFinite(n) ? n : null;
     };
 
     const uptime = parseFloat(one("uptime")) || 0;
@@ -84,79 +84,82 @@ SPDX-License-Identifier: GPL-3.0-or-later
     const parentName = one("parent");
 
     return {
-      comm: stat.slice(open + 1, close),
-      state: status.State || "",
-      ppid,
-      parentName,
-      threads: status.Threads || "",
-      children: parseInt(one("children"), 10) || 0,
-      startedAt: startedRef.ms,
-      elapsed,
-      cpu,
-      cpuAvg: elapsed > 0 ? (cpu / elapsed) * 100 : 0,
-      rss: kb("VmRSS"),
-      vsize: kb("VmSize"),
-      swap: kb("VmSwap"),
-      fds: parseInt(one("fds"), 10) || 0,
-      nice: f[16],
-      volCtx: status.voluntary_ctxt_switches,
-      invCtx: status.nonvoluntary_ctxt_switches,
-      exe: one("exe"),
-      cwd: one("cwd"),
-      cmdline: tokens.join(" "),
-      script: si >= 0 ? tokens[si] : "",
-      config: si >= 0 ? tokens[si + 1] || "" : "",
-      uid: idName(status.Uid),
-      gid: idName(status.Gid),
-      context: one("context"),
-      cgroup: (s.cgroup || [])
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .slice(0, 6)
-        .join("\n"),
+        comm: stat.slice(open + 1, close),
+        state: status.State || "",
+        ppid,
+        parentName,
+        threads: status.Threads || "",
+        children: parseInt(one("children"), 10) || 0,
+        startedAt: startedRef.ms,
+        elapsed,
+        cpu,
+        cpuAvg: elapsed > 0 ? (cpu / elapsed) * 100 : 0,
+        rss: kb("VmRSS"),
+        vsize: kb("VmSize"),
+        swap: kb("VmSwap"),
+        fds: parseInt(one("fds"), 10) || 0,
+        nice: f[16],
+        volCtx: status.voluntary_ctxt_switches,
+        invCtx: status.nonvoluntary_ctxt_switches,
+        exe: one("exe"),
+        cwd: one("cwd"),
+        cmdline: tokens.join(" "),
+        script: si >= 0 ? tokens[si] : "",
+        config: si >= 0 ? tokens[si + 1] || "" : "",
+        uid: idName(status.Uid),
+        gid: idName(status.Gid),
+        context: one("context"),
+        cgroup: (s.cgroup || [])
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .slice(0, 6)
+            .join("\n"),
     };
-  }
+}
 
-  // Animates the modal's height when its content changes size
-  function smoothHeight(node, { duration = 320 } = {}) {
+// Animates the modal's height when its content changes size
+function smoothHeight(node, { duration = 320 } = {}) {
     let prev = node.getBoundingClientRect().height;
     let anim = null;
 
     const ro = new ResizeObserver(() => {
-      if (anim) return;
-      const to = node.getBoundingClientRect().height;
-      const from = prev;
-      prev = to;
-      const reduce = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
-      if (reduce || Math.abs(from - to) < 1) return;
+        if (anim) return;
+        const to = node.getBoundingClientRect().height;
+        const from = prev;
+        prev = to;
+        const reduce = window.matchMedia(
+            "(prefers-reduced-motion: reduce)",
+        ).matches;
+        if (reduce || Math.abs(from - to) < 1) return;
 
-      node.classList.add("resizing");
-      const a = node.animate([{ height: `${from}px` }, { height: `${to}px` }], {
-        duration,
-        easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-      });
-      anim = a;
-      const done = () => {
-        if (anim !== a) return;
-        anim = null;
-        node.classList.remove("resizing");
-        prev = node.getBoundingClientRect().height;
-      };
-      a.onfinish = a.oncancel = done;
+        node.classList.add("resizing");
+        const a = node.animate(
+            [{ height: `${from}px` }, { height: `${to}px` }],
+            {
+                duration,
+                easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+            },
+        );
+        anim = a;
+        const done = () => {
+            if (anim !== a) return;
+            anim = null;
+            node.classList.remove("resizing");
+            prev = node.getBoundingClientRect().height;
+        };
+        a.onfinish = a.oncancel = done;
     });
     ro.observe(node);
 
     return {
-      destroy() {
-        ro.disconnect();
-        anim?.cancel();
-      },
+        destroy() {
+            ro.disconnect();
+            anim?.cancel();
+        },
     };
-  }
+}
 
-  function fmtDuration(sec) {
+function fmtDuration(sec) {
     sec = Math.floor(sec);
     const d = Math.floor(sec / 86400);
     const h = Math.floor((sec % 86400) / 3600);
@@ -167,88 +170,88 @@ SPDX-License-Identifier: GPL-3.0-or-later
     if (d || h || m) parts.push(`${m}m`);
     parts.push(`${sec % 60}s`);
     return parts.join(" ");
-  }
+}
 
-  function fmtKb(kb) {
+function fmtKb(kb) {
     if (kb == null) return "";
     return kb < 1024 ? `${kb} KB` : `${(kb / 1024).toFixed(1)} MB`;
-  }
+}
 
-  let sections = $derived.by(() => {
+let sections = $derived.by(() => {
     const i = info;
     if (!i || i.gone) return [];
 
     const groups = [
-      {
-        title: t("procSectionProcess"),
-        rows: [
-          ["PID", String(pid)],
-          [
-            t("procParent"),
-            i.ppid
-              ? `${i.ppid}${i.parentName ? ` (${i.parentName})` : ""}`
-              : "",
-          ],
-          ["State", i.state],
-          ["Threads", i.threads],
-          [t("procChildren"), String(i.children)],
-          [t("procStarted"), new Date(i.startedAt).toLocaleString()],
-          [t("procUptime"), fmtDuration(i.elapsed)],
-        ],
-      },
-      {
-        title: t("procSectionCommand"),
-        rows: [
-          [t("procExecutable"), i.exe],
-          [t("procCmdline"), i.cmdline],
-          [t("procScript"), i.script],
-          [t("config"), i.config],
-          [t("procCwd"), i.cwd],
-        ],
-      },
-      {
-        title: t("procSectionResources"),
-        rows: [
-          [
-            t("procCpuTime"),
-            i.cpu < 60 ? `${i.cpu.toFixed(2)}s` : fmtDuration(i.cpu),
-          ],
-          [t("procCpuAvg"), `${i.cpuAvg.toFixed(2)}%`],
-          ["Memory (RSS)", fmtKb(i.rss)],
-          ["Virtual memory", fmtKb(i.vsize)],
-          ["Swap", i.swap ? fmtKb(i.swap) : ""],
-          [t("procFds"), String(i.fds)],
-          ["Nice", i.nice],
-          [
-            "Context switches",
-            i.volCtx != null ? `${i.volCtx} / ${i.invCtx}` : "",
-          ],
-        ],
-      },
-      {
-        title: t("procSectionSecurity"),
-        rows: [
-          [t("procUser"), i.uid],
-          [t("procGroup"), i.gid],
-          ["SELinux context", i.context],
-          ["Cgroup", i.cgroup],
-        ],
-      },
+        {
+            title: t("procSectionProcess"),
+            rows: [
+                ["PID", String(pid)],
+                [
+                    t("procParent"),
+                    i.ppid
+                        ? `${i.ppid}${i.parentName ? ` (${i.parentName})` : ""}`
+                        : "",
+                ],
+                ["State", i.state],
+                ["Threads", i.threads],
+                [t("procChildren"), String(i.children)],
+                [t("procStarted"), new Date(i.startedAt).toLocaleString()],
+                [t("procUptime"), fmtDuration(i.elapsed)],
+            ],
+        },
+        {
+            title: t("procSectionCommand"),
+            rows: [
+                [t("procExecutable"), i.exe],
+                [t("procCmdline"), i.cmdline],
+                [t("procScript"), i.script],
+                [t("config"), i.config],
+                [t("procCwd"), i.cwd],
+            ],
+        },
+        {
+            title: t("procSectionResources"),
+            rows: [
+                [
+                    t("procCpuTime"),
+                    i.cpu < 60 ? `${i.cpu.toFixed(2)}s` : fmtDuration(i.cpu),
+                ],
+                [t("procCpuAvg"), `${i.cpuAvg.toFixed(2)}%`],
+                ["Memory (RSS)", fmtKb(i.rss)],
+                ["Virtual memory", fmtKb(i.vsize)],
+                ["Swap", i.swap ? fmtKb(i.swap) : ""],
+                [t("procFds"), String(i.fds)],
+                ["Nice", i.nice],
+                [
+                    "Context switches",
+                    i.volCtx != null ? `${i.volCtx} / ${i.invCtx}` : "",
+                ],
+            ],
+        },
+        {
+            title: t("procSectionSecurity"),
+            rows: [
+                [t("procUser"), i.uid],
+                [t("procGroup"), i.gid],
+                ["SELinux context", i.context],
+                ["Cgroup", i.cgroup],
+            ],
+        },
     ];
 
     return groups
-      .map((g) => ({
-        ...g,
-        rows: g.rows.filter(([, v]) => v != null && v !== ""),
-      }))
-      .filter((g) => g.rows.length);
-  });
+        .map((g) => ({
+            ...g,
+            rows: g.rows.filter(([, v]) => v != null && v !== ""),
+        }))
+        .filter((g) => g.rows.length);
+});
 
-  // Load now and keep refreshing while the modal is open
-  $effect(() => {
+// Load now and keep refreshing while the modal is open
+$effect(() => {
     if (!isOpen || !pid) {
-      info = null;
-      return;
+        info = null;
+        return;
     }
 
     const target = pid;
@@ -257,42 +260,42 @@ SPDX-License-Identifier: GPL-3.0-or-later
     let busy = false;
 
     const load = async () => {
-      if (busy) return;
-      busy = true;
-      try {
-        const res = await exec(infoCmd(target));
-        if (cancelled || res.errno !== 0) return;
-        info = parse(res.stdout || "", startedRef);
-      } catch (e) {
-        console.error("Process info error:", e);
-      } finally {
-        busy = false;
-      }
+        if (busy) return;
+        busy = true;
+        try {
+            const res = await exec(infoCmd(target));
+            if (cancelled || res.errno !== 0) return;
+            info = parse(res.stdout || "", startedRef);
+        } catch (e) {
+            console.error("Process info error:", e);
+        } finally {
+            busy = false;
+        }
     };
 
     load();
     const timer = setInterval(load, REFRESH_MS);
     return () => {
-      cancelled = true;
-      clearInterval(timer);
+        cancelled = true;
+        clearInterval(timer);
     };
-  });
+});
 
-  // Lock body scroll when modal is open
-  $effect(() => {
+// Lock body scroll when modal is open
+$effect(() => {
     if (isOpen) {
-      document.body.style.overflow = "hidden";
+        document.body.style.overflow = "hidden";
     } else {
-      document.body.style.overflow = "";
+        document.body.style.overflow = "";
     }
-  });
+});
 </script>
 
 {#if isOpen}
   <div
     class="modal-backdrop"
     transition:fade={{ duration: 250, easing: cubicOut }}
-    onclick={onClose}
+    onclick={() => onClose()}
     role="presentation"
   >
     <div
@@ -313,7 +316,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
         </div>
         <button
           class="modal-close-btn"
-          onclick={onClose}
+          onclick={() => onClose()}
           aria-label={t("close")}
         >
           <IMaterialSymbolsClose class="mi-icon" />

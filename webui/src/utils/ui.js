@@ -15,7 +15,7 @@ import { cubicOut } from "svelte/easing";
  * @returns {Promise<void>} Resolves after `ms` milliseconds.
  */
 export const yieldToUI = (ms = 30) =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+    new Promise((resolve) => setTimeout(resolve, ms));
 
 // ---------------------------------------------------------------------------
 // Transitions & actions
@@ -35,71 +35,71 @@ export const yieldToUI = (ms = 30) =>
  *   both observers.
  */
 export function headerSplit(node) {
-  const observed = new Set();
+    const observed = new Set();
 
-  const update = () => {
-    const main = node.querySelector(".header-main");
-    const title = node.querySelector(".title-group");
-    const tools = node.querySelector(".config-controls, .logs-controls");
+    const update = () => {
+        const main = node.querySelector(".header-main");
+        const title = node.querySelector(".title-group");
+        const tools = node.querySelector(".config-controls, .logs-controls");
 
-    let shift = 0;
-    if (main && title && tools) {
-      const wrapped =
-        tools.getBoundingClientRect().top >=
-        title.getBoundingClientRect().bottom - 1;
-      if (wrapped) {
-        shift =
-          node.getBoundingClientRect().right -
-          main.getBoundingClientRect().right;
-      }
-    }
-    node.style.setProperty("--toolbar-shift", `${Math.max(0, shift)}px`);
-  };
+        let shift = 0;
+        if (main && title && tools) {
+            const wrapped =
+                tools.getBoundingClientRect().top >=
+                title.getBoundingClientRect().bottom - 1;
+            if (wrapped) {
+                shift =
+                    node.getBoundingClientRect().right -
+                    main.getBoundingClientRect().right;
+            }
+        }
+        node.style.setProperty("--toolbar-shift", `${Math.max(0, shift)}px`);
+    };
 
-  const resizeObserver = new ResizeObserver(update);
-  const watch = () => {
-    for (const el of [
-      node,
-      ...node.querySelectorAll(
-        ".header-main, .title-group, .config-controls, .logs-controls",
-      ),
-    ]) {
-      if (!observed.has(el)) {
-        observed.add(el);
-        resizeObserver.observe(el);
-      }
-    }
-    update();
-  };
+    const resizeObserver = new ResizeObserver(update);
+    const watch = () => {
+        for (const el of [
+            node,
+            ...node.querySelectorAll(
+                ".header-main, .title-group, .config-controls, .logs-controls",
+            ),
+        ]) {
+            if (!observed.has(el)) {
+                observed.add(el);
+                resizeObserver.observe(el);
+            }
+        }
+        update();
+    };
 
-  // The toolbar is added/removed with the section, and titles change with
-  // the language
-  const mutationObserver = new MutationObserver(watch);
-  mutationObserver.observe(node, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-  });
+    // The toolbar is added/removed with the section, and titles change with
+    // the language
+    const mutationObserver = new MutationObserver(watch);
+    mutationObserver.observe(node, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+    });
 
-  watch();
+    watch();
 
-  return {
-    destroy() {
-      resizeObserver.disconnect();
-      mutationObserver.disconnect();
-    },
-  };
+    return {
+        destroy() {
+            resizeObserver.disconnect();
+            mutationObserver.disconnect();
+        },
+    };
 }
 
 /** Box-model properties that `slideNoFade` collapses to zero. */
 const SLIDE_PROPS = [
-  "height",
-  "padding-top",
-  "padding-bottom",
-  "margin-top",
-  "margin-bottom",
-  "border-top-width",
-  "border-bottom-width",
+    "height",
+    "padding-top",
+    "padding-bottom",
+    "margin-top",
+    "margin-bottom",
+    "border-top-width",
+    "border-bottom-width",
 ];
 
 /**
@@ -113,18 +113,24 @@ const SLIDE_PROPS = [
  * @returns {import("svelte/transition").TransitionConfig} Transition config.
  */
 export function slideNoFade(node, { duration = 300, easing = cubicOut } = {}) {
-  const s = getComputedStyle(node);
-  const sizes = SLIDE_PROPS.map((p) => [
-    p,
-    Number.parseFloat(s.getPropertyValue(p)) || 0,
-  ]);
+    const s = getComputedStyle(node);
+    const sizes = SLIDE_PROPS.map((p) => [
+        p,
+        Number.parseFloat(s.getPropertyValue(p)) || 0,
+    ]);
 
-  return {
-    duration,
-    easing,
-    css: (t) =>
-      "overflow: hidden;" + sizes.map(([p, v]) => `${p}: ${t * v}px`).join(";"),
-  };
+    return {
+        duration,
+        easing,
+        css: (t) =>
+            "overflow: hidden;" +
+            sizes
+                .map(
+                    ([p, v]) => `${p}: ${t * Number(v)}px
+`,
+                )
+                .join(";"),
+    };
 }
 
 /**
@@ -140,35 +146,38 @@ export function slideNoFade(node, { duration = 300, easing = cubicOut } = {}) {
  * @returns {{ update: () => void, destroy: () => void }} Svelte action handle.
  */
 export function smoothWidth(node, _dep, { duration = 300 } = {}) {
-  let prev = node.getBoundingClientRect().width;
-  let anim = null;
+    let prev = node.getBoundingClientRect().width;
+    let anim = null;
 
-  return {
-    // runs after the DOM has already been updated with the new content
-    update() {
-      const reduce = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      ).matches;
-      // if a previous animation is still running, continue from where it is
-      const from = anim ? node.getBoundingClientRect().width : prev;
-      anim?.cancel();
-      const to = node.getBoundingClientRect().width;
-      prev = to;
-      if (reduce || Math.abs(from - to) < 0.5) return;
+    return {
+        // runs after the DOM has already been updated with the new content
+        update() {
+            const reduce = window.matchMedia(
+                "(prefers-reduced-motion: reduce)",
+            ).matches;
+            // if a previous animation is still running, continue from where it is
+            const from = anim ? node.getBoundingClientRect().width : prev;
+            anim?.cancel();
+            const to = node.getBoundingClientRect().width;
+            prev = to;
+            if (reduce || Math.abs(from - to) < 0.5) return;
 
-      const a = node.animate([{ width: `${from}px` }, { width: `${to}px` }], {
-        duration,
-        easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-      });
-      anim = a;
-      a.onfinish = a.oncancel = () => {
-        if (anim === a) anim = null;
-      };
-    },
-    destroy() {
-      anim?.cancel();
-    },
-  };
+            const a = node.animate(
+                [{ width: `${from}px` }, { width: `${to}px` }],
+                {
+                    duration,
+                    easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+                },
+            );
+            anim = a;
+            a.onfinish = a.oncancel = () => {
+                if (anim === a) anim = null;
+            };
+        },
+        destroy() {
+            anim?.cancel();
+        },
+    };
 }
 
 /**
@@ -182,27 +191,27 @@ export function smoothWidth(node, _dep, { duration = 300 } = {}) {
  *   the resize observer.
  */
 export function resizable(node, storageKey) {
-  const saved = localStorage.getItem(storageKey);
-  if (saved) {
-    node.style.height = saved;
-  }
+    const saved = localStorage.getItem(storageKey);
+    if (saved) {
+        node.style.height = saved;
+    }
 
-  let timeout;
-  const observer = new ResizeObserver(() => {
-    clearTimeout(timeout);
-    timeout = setTimeout(() => {
-      if (node.style.height) {
-        localStorage.setItem(storageKey, node.style.height);
-      }
-    }, 200);
-  });
-  observer.observe(node);
+    let timeout;
+    const observer = new ResizeObserver(() => {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => {
+            if (node.style.height) {
+                localStorage.setItem(storageKey, node.style.height);
+            }
+        }, 200);
+    });
+    observer.observe(node);
 
-  return {
-    destroy() {
-      observer.disconnect();
-    },
-  };
+    return {
+        destroy() {
+            observer.disconnect();
+        },
+    };
 }
 
 // ---------------------------------------------------------------------------
@@ -218,15 +227,15 @@ export function resizable(node, storageKey) {
  * @returns {void}
  */
 export function scrollToMatch(view, index) {
-  const mark = view?.querySelectorAll("mark.search-highlight")[index];
-  if (!mark) return;
+    const mark = view?.querySelectorAll("mark.search-highlight")[index];
+    if (!mark) return;
 
-  const viewRect = view.getBoundingClientRect();
-  const markRect = mark.getBoundingClientRect();
+    const viewRect = view.getBoundingClientRect();
+    const markRect = mark.getBoundingClientRect();
 
-  // Center the active mark in the view
-  view.scrollTop +=
-    markRect.top - viewRect.top - viewRect.height / 2 + markRect.height / 2;
+    // Center the active mark in the view
+    view.scrollTop +=
+        markRect.top - viewRect.top - viewRect.height / 2 + markRect.height / 2;
 }
 
 /**
@@ -249,16 +258,16 @@ export function scrollToMatch(view, index) {
  * @returns {void}
  */
 export function stepSearchMatch(
-  direction,
-  { matches, index, view, setIndex, onStep },
+    direction,
+    { matches, index, view, setIndex, onStep },
 ) {
-  if (matches.length === 0 || !view) return;
+    if (matches.length === 0 || !view) return;
 
-  const next = (index + direction + matches.length) % matches.length;
-  setIndex(next);
-  onStep?.(matches[next], next);
+    const next = (index + direction + matches.length) % matches.length;
+    setIndex(next);
+    onStep?.(matches[next], next);
 
-  void tick().then(() => scrollToMatch(view, next));
+    void tick().then(() => scrollToMatch(view, next));
 }
 
 /**
@@ -269,13 +278,13 @@ export function stepSearchMatch(
  * @returns {void}
  */
 export function scrollCardIntoView(el) {
-  const card = el?.closest(".m3-card");
-  if (!card) return;
+    const card = el?.closest(".m3-card");
+    if (!card) return;
 
-  card.scrollIntoView({
-    behavior: "smooth",
-    block: "center",
-  });
+    card.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+    });
 }
 
 /**
@@ -286,10 +295,10 @@ export function scrollCardIntoView(el) {
  * @returns {void}
  */
 export function scrollToEdge(el, toBottom) {
-  el?.scrollTo({
-    top: toBottom ? el.scrollHeight : 0,
-    behavior: "smooth",
-  });
+    el?.scrollTo({
+        top: toBottom ? el.scrollHeight : 0,
+        behavior: "smooth",
+    });
 }
 
 /**
@@ -301,18 +310,18 @@ export function scrollToEdge(el, toBottom) {
  * @returns {(e: Event) => void} Handler to attach as `onscroll`.
  */
 export function createDebouncedScrollHandler(storageKey) {
-  let timeout;
-  return function (e) {
-    clearTimeout(timeout);
-    timeout = setTimeout(() => {
-      const el = e.target;
-      const maxScroll = el.scrollHeight - el.clientHeight;
-      if (maxScroll <= 0) return;
+    let timeout;
+    return (e) => {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => {
+            const el = /** @type {HTMLElement} */ (e.target);
+            const maxScroll = el.scrollHeight - el.clientHeight;
+            if (maxScroll <= 0) return;
 
-      const ratio = el.scrollTop / maxScroll;
-      localStorage.setItem(storageKey, ratio.toString());
-    }, 150);
-  };
+            const ratio = el.scrollTop / maxScroll;
+            localStorage.setItem(storageKey, ratio.toString());
+        }, 150);
+    };
 }
 
 /**
@@ -324,20 +333,20 @@ export function createDebouncedScrollHandler(storageKey) {
  * @returns {void}
  */
 export function restoreContainerScroll(el, key) {
-  if (!el) return;
-  const saved = localStorage.getItem(key);
-  if (saved === null) return;
+    if (!el) return;
+    const saved = localStorage.getItem(key);
+    if (saved === null) return;
 
-  const ratio = Number.parseFloat(saved);
-  el.style.scrollBehavior = "auto";
+    const ratio = Number.parseFloat(saved);
+    el.style.scrollBehavior = "auto";
 
-  requestAnimationFrame(() => {
-    const maxScroll = el.scrollHeight - el.clientHeight;
-    if (maxScroll > 0) {
-      el.scrollTop = Math.round(ratio * maxScroll);
-    }
-    el.style.scrollBehavior = "";
-  });
+    requestAnimationFrame(() => {
+        const maxScroll = el.scrollHeight - el.clientHeight;
+        if (maxScroll > 0) {
+            el.scrollTop = Math.round(ratio * maxScroll);
+        }
+        el.style.scrollBehavior = "";
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -351,63 +360,63 @@ export function restoreContainerScroll(el, key) {
  * @returns {string} Uppercase `#RRGGBB` string.
  */
 export function getComplementaryHex(hex) {
-  let cleanHex = hex.trim().replace("#", "");
-  if (cleanHex.length === 3) {
-    cleanHex = cleanHex
-      .split("")
-      .map((c) => c + c)
-      .join("");
-  }
-
-  let r = Number.parseInt(cleanHex.substring(0, 2), 16) / 255;
-  let g = Number.parseInt(cleanHex.substring(2, 4), 16) / 255;
-  let b = Number.parseInt(cleanHex.substring(4, 6), 16) / 255;
-
-  let max = Math.max(r, g, b),
-    min = Math.min(r, g, b);
-  let h,
-    s,
-    l = (max + min) / 2;
-
-  if (max === min) {
-    h = s = 0;
-  } else {
-    let d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    switch (max) {
-      case r:
-        h = (g - b) / d + (g < b ? 6 : 0);
-        break;
-      case g:
-        h = (b - r) / d + 2;
-        break;
-      case b:
-        h = (r - g) / d + 4;
-        break;
+    let cleanHex = hex.trim().replace("#", "");
+    if (cleanHex.length === 3) {
+        cleanHex = cleanHex
+            .split("")
+            .map((c) => c + c)
+            .join("");
     }
-    h /= 6;
-  }
 
-  // Shift Hue by 180 degrees
-  h = (h + 0.5) % 1.0;
+    const r = Number.parseInt(cleanHex.substring(0, 2), 16) / 255;
+    const g = Number.parseInt(cleanHex.substring(2, 4), 16) / 255;
+    const b = Number.parseInt(cleanHex.substring(4, 6), 16) / 255;
 
-  let q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-  let p = 2 * l - q;
+    const max = Math.max(r, g, b),
+        min = Math.min(r, g, b);
+    let h,
+        s,
+        l = (max + min) / 2;
 
-  const hue2rgb = (p, q, t) => {
-    if (t < 0) t += 1;
-    if (t > 1) t -= 1;
-    if (t < 1 / 6) return p + (q - p) * 6 * t;
-    if (t < 1 / 2) return q;
-    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-    return p;
-  };
+    if (max === min) {
+        h = s = 0;
+    } else {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+            case r:
+                h = (g - b) / d + (g < b ? 6 : 0);
+                break;
+            case g:
+                h = (b - r) / d + 2;
+                break;
+            case b:
+                h = (r - g) / d + 4;
+                break;
+        }
+        h /= 6;
+    }
 
-  let rFinal = Math.round(hue2rgb(p, q, h + 1 / 3) * 255);
-  let gFinal = Math.round(hue2rgb(p, q, h) * 255);
-  let bFinal = Math.round(hue2rgb(p, q, h - 1 / 3) * 255);
+    // Shift Hue by 180 degrees
+    h = (h + 0.5) % 1.0;
 
-  return `#${rFinal.toString(16).padStart(2, "0")}${gFinal.toString(16).padStart(2, "0")}${bFinal.toString(16).padStart(2, "0")}`.toUpperCase();
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+
+    const hue2rgb = (p, q, t) => {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1 / 6) return p + (q - p) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+        return p;
+    };
+
+    const rFinal = Math.round(hue2rgb(p, q, h + 1 / 3) * 255);
+    const gFinal = Math.round(hue2rgb(p, q, h) * 255);
+    const bFinal = Math.round(hue2rgb(p, q, h - 1 / 3) * 255);
+
+    return `#${rFinal.toString(16).padStart(2, "0")}${gFinal.toString(16).padStart(2, "0")}${bFinal.toString(16).padStart(2, "0")}`.toUpperCase();
 }
 
 /**
@@ -419,57 +428,59 @@ export function getComplementaryHex(hex) {
  * @returns {void}
  */
 export function setupComplementaryColors() {
-  const root = document.documentElement;
-  const computedStyles = window.getComputedStyle(root);
+    const root = document.documentElement;
+    const computedStyles = window.getComputedStyle(root);
 
-  const targetColors = [
-    {
-      name: "primary",
-      variable: "--md-sys-color-primary",
-      defaultHex: "#FBC02D",
-    },
-    {
-      name: "secondary",
-      variable: "--md-sys-color-secondary",
-      defaultHex: "#AEB0B2",
-    },
-    {
-      name: "tertiary",
-      variable: "--md-sys-color-tertiary",
-      defaultHex: "#7D5260",
-    },
-    {
-      name: "on-primary",
-      variable: "--md-sys-color-on-primary",
-      defaultHex: "#000000",
-    },
-    {
-      name: "on-secondary",
-      variable: "--md-sys-color-on-secondary",
-      defaultHex: "#3A3005",
-    },
-    {
-      name: "on-tertiary",
-      variable: "--md-sys-color-on-tertiary",
-      defaultHex: "#441A0E",
-    },
-  ];
+    const targetColors = [
+        {
+            name: "primary",
+            variable: "--md-sys-color-primary",
+            defaultHex: "#FBC02D",
+        },
+        {
+            name: "secondary",
+            variable: "--md-sys-color-secondary",
+            defaultHex: "#AEB0B2",
+        },
+        {
+            name: "tertiary",
+            variable: "--md-sys-color-tertiary",
+            defaultHex: "#7D5260",
+        },
+        {
+            name: "on-primary",
+            variable: "--md-sys-color-on-primary",
+            defaultHex: "#000000",
+        },
+        {
+            name: "on-secondary",
+            variable: "--md-sys-color-on-secondary",
+            defaultHex: "#3A3005",
+        },
+        {
+            name: "on-tertiary",
+            variable: "--md-sys-color-on-tertiary",
+            defaultHex: "#441A0E",
+        },
+    ];
 
-  targetColors.forEach((color) => {
-    let activeColor = computedStyles.getPropertyValue(color.variable).trim();
+    targetColors.forEach((color) => {
+        let activeColor = computedStyles
+            .getPropertyValue(color.variable)
+            .trim();
 
-    if (
-      !activeColor ||
-      activeColor.startsWith("var") ||
-      !activeColor.startsWith("#")
-    ) {
-      activeColor = color.defaultHex;
-    }
+        if (
+            !activeColor ||
+            activeColor.startsWith("var") ||
+            !activeColor.startsWith("#")
+        ) {
+            activeColor = color.defaultHex;
+        }
 
-    const complementHex = getComplementaryHex(activeColor);
+        const complementHex = getComplementaryHex(activeColor);
 
-    root.style.setProperty(`${color.variable}-complement`, complementHex);
-  });
+        root.style.setProperty(`${color.variable}-complement`, complementHex);
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -483,7 +494,10 @@ export function setupComplementaryColors() {
  * @returns {string} Text that is safe to embed in HTML.
  */
 const escapeHtml = (str) =>
-  str.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    str
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
 
 /**
  * Compiles a user-typed search query into a case-insensitive, global regex
@@ -494,9 +508,12 @@ const escapeHtml = (str) =>
  * @returns {RegExp | null} The regex, or `null` for an empty query.
  */
 const searchRegex = (query) =>
-  query
-    ? new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`), "gi")
-    : null;
+    query
+        ? new RegExp(
+              query.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`),
+              "gi",
+          )
+        : null;
 
 /**
  * Finds every match of `regex` in `text`.
@@ -506,10 +523,10 @@ const searchRegex = (query) =>
  * @returns {Array<{ start: number, end: number }>} Match ranges, in order.
  */
 const rangesIn = (text, regex) =>
-  [...text.matchAll(regex)].map((m) => ({
-    start: m.index,
-    end: m.index + m[0].length,
-  }));
+    [...text.matchAll(regex)].map((m) => ({
+        start: m.index,
+        end: m.index + m[0].length,
+    }));
 
 /**
  * Finds every case-insensitive, literal occurrence of `query` in `text`.
@@ -523,8 +540,8 @@ const rangesIn = (text, regex) =>
  *   in ascending order; empty if either argument is empty.
  */
 export function findMatches(text, query) {
-  const regex = searchRegex(query);
-  return regex && text ? rangesIn(text, regex) : [];
+    const regex = searchRegex(query);
+    return regex && text ? rangesIn(text, regex) : [];
 }
 
 /**
@@ -535,7 +552,7 @@ export function findMatches(text, query) {
  * @returns {string} HTML string.
  */
 const markHtml = (html, isCurrent) =>
-  `<mark class="${isCurrent ? "search-highlight current" : "search-highlight"}">${html}</mark>`;
+    `<mark class="${isCurrent ? "search-highlight current" : "search-highlight"}">${html}</mark>`;
 
 /**
  * Escapes `text` and wraps each of the given ranges in a `<mark>`. Escaping
@@ -550,19 +567,19 @@ const markHtml = (html, isCurrent) =>
  * @returns {string} HTML string.
  */
 function highlightRanges(text, ranges, currentIndex, firstIndex = 0) {
-  let result = "";
-  let lastIdx = 0;
+    let result = "";
+    let lastIdx = 0;
 
-  ranges.forEach((r, i) => {
-    result += escapeHtml(text.substring(lastIdx, r.start));
-    result += markHtml(
-      escapeHtml(text.substring(r.start, r.end)),
-      firstIndex + i === currentIndex,
-    );
-    lastIdx = r.end;
-  });
+    ranges.forEach((r, i) => {
+        result += escapeHtml(text.substring(lastIdx, r.start));
+        result += markHtml(
+            escapeHtml(text.substring(r.start, r.end)),
+            firstIndex + i === currentIndex,
+        );
+        lastIdx = r.end;
+    });
 
-  return result + escapeHtml(text.substring(lastIdx));
+    return result + escapeHtml(text.substring(lastIdx));
 }
 
 /**
@@ -576,8 +593,8 @@ function highlightRanges(text, ranges, currentIndex, firstIndex = 0) {
  * @returns {string} HTML string.
  */
 export function getHighlightedConfig(text, matches, currentIndex) {
-  if (!text) return "";
-  return highlightRanges(text, matches, currentIndex);
+    if (!text) return "";
+    return highlightRanges(text, matches, currentIndex);
 }
 
 /**
@@ -591,27 +608,27 @@ export function getHighlightedConfig(text, matches, currentIndex) {
  * @returns {string} HTML string.
  */
 export function getHighlightedLogs(text, query, currentIndex = -1) {
-  if (!text) return "";
+    if (!text) return "";
 
-  const regex = searchRegex(query);
-  const current = Number(currentIndex);
-  let matchCounter = 0;
+    const regex = searchRegex(query);
+    const current = Number(currentIndex);
+    let matchCounter = 0;
 
-  return text
-    .split("\n")
-    .map((line) => {
-      let html;
-      if (regex) {
-        const ranges = rangesIn(line, regex);
-        html = highlightRanges(line, ranges, current, matchCounter);
-        matchCounter += ranges.length;
-      } else {
-        html = escapeHtml(line);
-      }
+    return text
+        .split("\n")
+        .map((line) => {
+            let html;
+            if (regex) {
+                const ranges = rangesIn(line, regex);
+                html = highlightRanges(line, ranges, current, matchCounter);
+                matchCounter += ranges.length;
+            } else {
+                html = escapeHtml(line);
+            }
 
-      return /^==> .+ <==$/.test(line)
-        ? `<span class="log-file-header">${html}</span>`
-        : html;
-    })
-    .join("\n");
+            return /^==> .+ <==$/.test(line)
+                ? `<span class="log-file-header">${html}</span>`
+                : html;
+        })
+        .join("\n");
 }

@@ -10,16 +10,26 @@ import Icons from 'unplugin-icons/vite';
 import IconsResolver from 'unplugin-icons/resolver';
 import AutoImport from 'unplugin-auto-import/vite';
 import { resolve } from 'node:path';
+import { readFileSync } from "node:fs";
 import { execSync } from 'node:child_process';
+
+const pkg = JSON.parse(
+    readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+);
 
 export default defineConfig(({ command, mode }) => {
     const autoDeploy = process.env.AUTO_DEPLOY === 'true';
 
     return {
+        define: {
+            __APP_VERSION__: JSON.stringify(pkg.version),
+            __ACC_VERSION__: JSON.stringify(pkg.acc_version ?? ""),
+        },
         plugins: [
             svelte(),
             viteSingleFile(),
             AutoImport({
+                dts: "src/auto-imports.d.ts",
                 resolvers: [
                     IconsResolver({
                         prefix: 'i',

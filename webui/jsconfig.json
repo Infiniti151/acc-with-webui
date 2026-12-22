@@ -1,4 +1,19 @@
 {
-  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
-  "include": ["src/**/*"]
+  "contentMappers": [
+    {
+      "package": "@sveltejs/ts-content-mapper"
+    }
+  ],
+  "include": [
+    "src/**/*"
+  ],
+  "compilerOptions": {
+    "checkJs": true,
+    "strict": false,
+    "types": [
+      "vite/client"
+    ],
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
 }

@@ -13,7 +13,7 @@ import { BROWSER_ROOT } from "../config/paths.js";
  * @returns {string} The quoted string, ready to interpolate into a command.
  */
 export const shellQuote = (value) =>
-    "'" + String(value).replaceAll("'", String.raw`'\''`) + "'";
+    `'${String(value).replaceAll("'", String.raw`'\''`)}'`;
 
 /**
  * Minimal folder/file navigator: browse, pick a folder or pick a file.
@@ -89,13 +89,17 @@ export class DirectoryBrowser {
                     .map((e) => e.slice(0, -1));
 
                 if (this.mode === "file") {
-                    const exts = this.filterExtensions.map((e) => e.toLowerCase());
+                    const exts = this.filterExtensions.map((e) =>
+                        e.toLowerCase(),
+                    );
                     files = entries
                         .filter((e) => !e.endsWith("/"))
                         .filter(
                             (f) =>
                                 exts.length === 0 ||
-                                exts.some((ext) => f.toLowerCase().endsWith(ext)),
+                                exts.some((ext) =>
+                                    f.toLowerCase().endsWith(ext),
+                                ),
                         );
                 }
             }
@@ -135,7 +139,9 @@ export class DirectoryBrowser {
     selectCurrent() {
         const base = this.currentPath === "/" ? "" : this.currentPath;
         const finalPath =
-            this.mode === "file" ? `${base}/${this.selectedFile}` : this.currentPath;
+            this.mode === "file"
+                ? `${base}/${this.selectedFile}`
+                : this.currentPath;
 
         if (this.mode === "file" && !this.selectedFile) return;
 

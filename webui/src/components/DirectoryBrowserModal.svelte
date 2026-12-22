@@ -3,21 +3,20 @@ SPDX-FileCopyrightText: 2026 Infiniti151
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-<script>
-  import { fly, fade } from "svelte/transition";
-  import { cubicOut } from "svelte/easing";
-  import { t } from "../i18n.js";
+<script>import { cubicOut } from "svelte/easing";
+import { fade, fly } from "svelte/transition";
+import { t } from "../i18n.js";
 
-  let { browser } = $props();
+let { browser } = $props();
 
-  // Lock body scroll when modal is open
-  $effect(() => {
+// Lock body scroll when modal is open
+$effect(() => {
     if (browser.isOpen) {
-      document.body.style.overflow = "hidden";
+        document.body.style.overflow = "hidden";
     } else {
-      document.body.style.overflow = "";
+        document.body.style.overflow = "";
     }
-  });
+});
 </script>
 
 {#if browser.isOpen}

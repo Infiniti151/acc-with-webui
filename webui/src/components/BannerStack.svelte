@@ -4,20 +4,20 @@ SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
 <script>
-  import { fly } from "svelte/transition";
-  import { flip } from "svelte/animate";
-  import { cubicOut } from "svelte/easing";
-  import { banner } from "../stores/banner.svelte.js";
-  import { toast } from "../stores/toast.svelte.js";
+import { flip } from "svelte/animate";
+import { cubicOut } from "svelte/easing";
+import { fly } from "svelte/transition";
+import { banner } from "../stores/banner.svelte.js";
+import { toast } from "../stores/toast.svelte.js";
 
-  let height = $state(0);
-  let items = $derived([...banner.items].sort((a, b) => a.order - b.order));
+let height = $state(0);
+let items = $derived([...banner.items].sort((a, b) => a.order - b.order));
 
-  $effect(() => {
+$effect(() => {
     toast.setBannerOffset(height);
-  });
+});
 
-  function flyOut(node, { y = 100, duration = 300, easing = cubicOut } = {}) {
+function flyOut(node, { y = 100, duration = 300, easing = cubicOut } = {}) {
     const stack = node.offsetParent;
     const bottom = stack.clientHeight - node.offsetTop - node.offsetHeight;
     node.style.position = "absolute";
@@ -25,11 +25,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
     node.style.right = "0";
     node.style.bottom = `${bottom}px`;
     return {
-      duration,
-      easing,
-      css: (t, u) => `transform: translateY(${u * y}px); opacity: ${t};`,
+        duration,
+        easing,
+        css: (t, u) => `transform: translateY(${u * y}px); opacity: ${t};`,
     };
-  }
+}
 </script>
 
 <div class="banner-stack" bind:clientHeight={height}>
