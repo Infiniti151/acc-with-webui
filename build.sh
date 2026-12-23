@@ -140,23 +140,29 @@ fi
 
 add_header "Updating module.json..."
 
-# update module info
+# Update module info
 if [[ "$(get_prop version)" != "$version" ]]; then
-  set_prop version "$version (ACC: $acc_version)"
-  set_prop versionCode "$versionCode"
-  cat << EOF > module.json
-{
-    "busybox": "https://github.com/Magisk-Modules-Repo/busybox-ndk",
-    "curl": "https://github.com/Zackptg5/Cross-Compiled-Binaries-Android/tree/master/curl",
-    "onlineInstaller": "https://github.com/Infiniti151/acc-with-webui/releases/download/${version}/install-online.sh",
-    "tgz": "https://github.com/Infiniti151/acc-with-webui/releases/download/${version}/${basename}.tgz",
-    "tgzInstaller": "https://github.com/Infiniti151/acc-with-webui/releases/download/${version}/install-tarball.sh",
-    "version": "${version}",
-    "versionCode": ${versionCode},
-    "zipUrl": "https://github.com/Infiniti151/acc-with-webui/releases/download/${version}/${basename}.zip",
-    "changelog": "https://raw.githubusercontent.com/Infiniti151/acc-with-webui/dev/install/latest-release-notes.md"
-}
-EOF
+    set_prop version "$version (ACC: $acc_version)"
+    set_prop versionCode "$versionCode"
+
+    repo="Infiniti151/acc-with-webui"
+
+    jq -n \
+        --arg repo "$repo" \
+        --arg version "$version" \
+        --argjson versionCode "$versionCode" \
+        --arg basename "$basename" \
+        '{
+            busybox: "https://github.com/Magisk-Modules-Repo/busybox-ndk",
+            curl: "https://github.com/Zackptg5/Cross-Compiled-Binaries-Android/tree/master/curl",
+            onlineInstaller: "https://github.com/\($repo)/releases/download/\($version)/install-online.sh",
+            tgz: "https://github.com/\($repo)/releases/download/\($version)/\($basename).tgz",
+            tgzInstaller: "https://github.com/\($repo)/releases/download/\($version)/install-tarball.sh",
+            version: $version,
+            versionCode: $versionCode,
+            zipUrl: "https://github.com/\($repo)/releases/download/\($version)/\($basename).zip",
+            changelog: "https://raw.githubusercontent.com/\($repo)/dev/install/latest-release-notes.md"
+        }' > module.json
 fi
 
 add_header "Updating latest-release-notes.md..."
@@ -199,9 +205,14 @@ done
 
 add_header "Updating README.md and Generating README.html..."
 
-# Update Svelte version badge
-SVELTE_VERSION=$(grep '"svelte"' webui/package.json | sed -E 's/[^0-9]*([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
-sed -i "s/Svelte-[0-9.]*-orange/Svelte-${SVELTE_VERSION}-orange/g" README.md
+# Update Svelte and Biome version badges
+read -r SVELTE_VERSION BIOME_VERSION < <(jq -r '[.devDependencies.svelte, .devDependencies["@biomejs/biome"]]
+  | map(ltrimstr("^")) | join(" ")' webui/package.json)
+
+sed -i \
+    -e "s/Svelte-[0-9.]*-orange/Svelte-${SVELTE_VERSION}-orange/g" \
+    -e "s/Biome-[0-9.]*-60A5FA/Biome-${BIOME_VERSION}-60A5FA/g" \
+    README.md
 
 if [[ README.md -ot install/default-config.txt ]] \
   || [[ README.md -ot install/strings.sh ]] \
