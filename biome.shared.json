@@ -1,0 +1,25 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "files": {
+    "includes": ["**/*.json", "**/*.jsonc", "**/*.yaml", "**/*.yml"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 4
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.json", "**/*.jsonc", "**/*.yaml", "**/*.yml"],
+      "formatter": {
+        "indentWidth": 2
+      }
+    }
+  ],
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  }
+}

@@ -1,3 +1,15 @@
 {
-  "svelte.plugin.svelte.configPath": "webui/svelte.config.js"
+  "[svelte]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "[json]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "[jsonc]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "[yaml]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "biome.lsp.bin": "./webui/node_modules/.bin/biome"
 }

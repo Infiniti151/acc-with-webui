@@ -1,37 +1,28 @@
 {
-    "root": true,
-    "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
-    "files": {
-        "includes": [
-            "src/**/*.js",
-            "src/**/*.svelte",
-            "!src/auto-imports.d.ts",
-            "!src/vite-env.d.ts",
-            "!src/locales"
-        ]
-    },
-    "overrides": [
-        {
-            "includes": ["**/*.svelte"],
-            "linter": {
-                "rules": {
-                    "correctness": {
-                        "noUnusedVariables": "off",
-                        "noUnusedImports": "off"
-                    }
-                }
-            }
-        }
-    ],
-    "linter": {
-        "enabled": true,
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "extends": ["../biome.shared.json"],
+  "root": false,
+  "files": {
+    "includes": ["**/*.js", "**/*.svelte", "!src/locales"]
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.svelte"],
+      "linter": {
         "rules": {
-            "preset": "recommended"
+          "correctness": {
+            "noUnusedVariables": "off",
+            "noUnusedImports": "off"
+          }
         }
-    },
-    "formatter": {
-        "enabled": true,
-        "indentStyle": "space",
-        "indentWidth": 4
+      }
     }
+  ],
+  "html": {
+    "experimentalFullSupportEnabled": true,
+    "formatter": {
+      "enabled": true,
+      "indentScriptAndStyle": true
+    }
+  }
 }

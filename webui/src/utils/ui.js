@@ -349,6 +349,22 @@ export function restoreContainerScroll(el, key) {
     });
 }
 
+/**
+ * Sets body scrolling according to the given lock state.
+ * Returns a cleanup function that restores the previous overflow.
+ *
+ * @param {boolean} isLocked Whether body scrolling should be locked.
+ * @returns {() => void} Cleanup function.
+ */
+export function setBodyScrollLock(isLocked) {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = isLocked ? "hidden" : "";
+
+    return () => {
+        document.body.style.overflow = previousOverflow;
+    };
+}
+
 // ---------------------------------------------------------------------------
 // Theme colors
 // ---------------------------------------------------------------------------

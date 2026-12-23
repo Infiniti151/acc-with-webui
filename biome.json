@@ -1,24 +1,21 @@
 {
-    "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
-    "files": {
-        "includes": [
-            "scripts/**/*.js",
-            "scripts/**/*.mjs",
-            "scripts/**/*.cjs"
-        ]
-    },
-    "linter": {
-        "enabled": true,
-        "rules": {
-            "preset": "recommended",
-            "suspicious": {
-                "noRedundantUseStrict": "off"
-            }
-        }
-    },
-    "formatter": {
-        "enabled": true,
-        "indentStyle": "space",
-        "indentWidth": 4
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "extends": ["./biome.shared.json"],
+  "root": true,
+  "files": {
+    "includes": [
+      "scripts/**/*.js",
+      "scripts/**/*.mjs",
+      "scripts/**/*.cjs",
+      "!webui",
+      "!crowdin"
+    ]
+  },
+  "linter": {
+    "rules": {
+      "suspicious": {
+        "noRedundantUseStrict": "off"
+      }
     }
+  }
 }
