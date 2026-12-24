@@ -14,12 +14,23 @@ concurrency:
 
 jobs:
   verify-and-build:
+    name: Verify & Build
     runs-on: ubuntu-latest
+
+    # Dependabot and Crowdin PRs are exempt.
+    if: |
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !(
+        github.event.pull_request.head.ref == 'l10n/crowdin' &&
+        github.event.pull_request.head.repo.full_name == github.repository
+      )
+
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
