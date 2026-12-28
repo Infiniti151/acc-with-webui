@@ -32,7 +32,7 @@
     "typescript": "^7.1.2",
     "unplugin-auto-import": "^21.1.0",
     "unplugin-icons": "^24.0.1",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vite-plugin-singlefile": "^2.3.4"
   }
 }
